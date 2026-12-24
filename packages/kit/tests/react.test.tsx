@@ -1,4 +1,5 @@
 import { TrashIcon } from 'glyphlet/react';
+import { TrashIcon as SwitchableTrashIcon } from 'glyphlet/react/switchable';
 import { act, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -165,6 +166,13 @@ describe('アイコンの連動', () => {
     act(() => ref.api.setPreset('brutal'));
     expect(tone()).toBeNull();
     expect($('svg').getAttribute('stroke-width')).toBe('2.75');
+  });
+
+  it('ドット絵に切り替わるのは対応したアイコンだけで、線画専用のものは太い線のまま表示する', () => {
+    renderKit(<><Icon of={SwitchableTrashIcon} /><Icon of={TrashIcon} /></>, { initial: { preset: 'brutal' } });
+    const [retro, outline] = document.querySelectorAll('svg');
+    expect(retro!.getAttribute('shape-rendering')).toBe('crispEdges');
+    expect(outline!.getAttribute('stroke-width')).toBe('2.75');
   });
 
   it('TextInput は type に合うアイコンを入れ、null で消せる', () => {

@@ -61,6 +61,8 @@ describe('startLetforge', () => {
     await Promise.resolve();
     expect(icon.getAttribute('name')).toBe('check-circle');
     letforge.setPreset('brutal');
+    expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('shape-rendering')).toBe('crispEdges');
+    letforge.update({ icon: { variant: 'outline' } });
     expect(strokes(icon)).toBe('2.75');
     expect(document.documentElement.dataset.theme).toBe('brutal');
   });

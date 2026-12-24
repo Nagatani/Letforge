@@ -66,8 +66,7 @@ export function ThemeControls() {
         {PRESET_LABEL[preset]} の組み合わせに戻す
       </Button>
       <p className="hint form-wide">
-        {PRESET_LABEL[preset]} の既定：{PRESET_LABEL[base.ui]}、{ICON_LABEL[base.icon.variant]}（線幅{' '}
-        {base.icon.strokeWidth}）、{SOUND_LABEL[base.sound]}
+        {PRESET_LABEL[preset]} の既定：{PRESET_LABEL[base.ui]}、{ICON_LABEL[base.icon.variant]}{base.icon.variant === 'retro' ? '' : `（線幅 ${base.icon.strokeWidth}）`}、{SOUND_LABEL[base.sound]}
       </p>
     </div>
   );

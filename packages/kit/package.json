@@ -1,6 +1,6 @@
 {
   "name": "@letforge/kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "UI・アイコン・効果音のテーマと操作を連動させるレイヤー（React / Web Components）",
   "license": "MIT",

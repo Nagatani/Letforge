@@ -39,7 +39,8 @@ export interface Preset {
 export const PRESETS: Readonly<Record<PresetName, Preset>> = {
   minimal: { ui: 'minimal', icon: { variant: 'outline', strokeWidth: 1.75 }, sound: 'modern' },
   soft: { ui: 'soft', icon: { variant: 'duotone', strokeWidth: 2 }, sound: 'organic' },
-  brutal: { ui: 'brutal', icon: { variant: 'outline', strokeWidth: 2.75 }, sound: 'retro' },
+  // 線幅は、描き方だけを線画などに変えたときに使う
+  brutal: { ui: 'brutal', icon: { variant: 'retro', strokeWidth: 2.75 }, sound: 'retro' },
   formal: { ui: 'formal', icon: { variant: 'outline', strokeWidth: 1.5 }, sound: 'modern' },
   classic: { ui: 'classic', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'organic' },
   cyber: { ui: 'cyber', icon: { variant: 'cyberpunk', strokeWidth: 2 }, sound: 'cyberpunk' },
