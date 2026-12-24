@@ -1,6 +1,6 @@
 {
   "name": "letforge",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "UI（Trellislet）・アイコン（Glyphlet）・効果音（Plucklet）が連動する統合デザインシステム",
   "license": "MIT",

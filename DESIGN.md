@@ -70,7 +70,7 @@ src/elements/   startLetforge()、<lf-icon>
 | --- | --- | --- | --- |
 | `minimal` | `minimal` | Outline、線幅 1.75 | `modern` |
 | `soft` | `soft` | Duotone、線幅 2 | `organic` |
-| `brutal` | `brutal` | Outline、線幅 2.75 | `retro` |
+| `brutal` | `brutal` | Retro（線画に変えたときの線幅は 2.75） | `retro` |
 | `formal` | `formal` | Outline、線幅 1.5 | `modern` |
 | `classic` | `classic` | Organic、線幅 2.5 | `organic` |
 | `cyber` | `cyber` | Cyberpunk、線幅 2 | `cyberpunk` |

@@ -6,7 +6,7 @@ import { PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
 const NOTE: Record<PresetName, string> = {
   minimal: '細い罫線と、短く丸い音',
   soft: '大きな丸みと、木や水の響き',
-  brutal: '太い枠と、8 ビットの電子音',
+  brutal: '太い枠とドット絵、8 ビットの電子音',
   formal: '紺と罫線の、業務画面向け',
   classic: '明朝体と筆の線の、書類向け',
   cyber: 'ネオンの光と、直線だけの角張った線',
@@ -40,7 +40,7 @@ export function PresetCards() {
             <span className="preset-name">{PRESET_LABEL[name]}</span>
             <span className="preset-note">{NOTE[name]}</span>
             <span className="preset-sound">
-              <MusicIcon size="1.1em" {...icon} />
+              <MusicIcon size={fitIcon(icon.variant, 15)} {...icon} />
               {SOUND_LABEL[sound]}
             </span>
           </button>

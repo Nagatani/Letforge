@@ -128,7 +128,7 @@ describe('動作', () => {
     document.querySelector('tl-button')!.shadowRoot!.querySelector('button')!.click();
     expect(await heard()).toEqual(['buttonPrimary']);
     const icon = document.querySelector('tl-alert > lf-icon')!;
-    expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('stroke-width')).toBe('2.75');
+    expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('shape-rendering')).toBe('crispEdges');
     controller.setPreset('cyber');
     expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('stroke-linejoin')).toBe('miter');
     controller.stop();
