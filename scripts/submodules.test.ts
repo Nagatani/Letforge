@@ -43,6 +43,10 @@ describe('サブモジュールの状態', () => {
     git(root, 'add', 'packages/lib');
     expect(state()).toMatchObject({ unpushed: 0, recorded: true });
     expect(advise(state())).toEqual([expect.stringContaining('main に取り込まれていません')]);
+
+    git(sub, 'switch', '-q', '--detach'); // clone した直後と同じ状態
+    expect(state()).toMatchObject({ branch: '', published: 'feat/a' });
+    expect(planPullRequest(state(), [], 'feat/x')[0]!.command.slice(-2)).toEqual(['switch', 'feat/a']);
   });
 
   it('未取得のサブモジュールを見分ける', () => {
@@ -52,7 +56,7 @@ describe('サブモジュールの状態', () => {
 
 describe('PR の手順', () => {
   const base: State = {
-    name: 'lib', path: 'packages/lib', base: 'main', ready: true, branch: 'main', head: 'abc',
+    name: 'lib', path: 'packages/lib', base: 'main', ready: true, branch: 'main', published: '', head: 'abc',
     dirty: 2, ahead: 0, behind: 0, unpushed: 0, recorded: true,
   };
   const commands = (state: State) => planPullRequest(state, ['build', 'test', 'dev'], 'feat/x').map((step) => show(step, state.path));

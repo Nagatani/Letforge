@@ -24,6 +24,8 @@ export interface State extends Submodule {
   ready: boolean;
   /** ブランチ名。切り離された HEAD なら空。 */
   branch: string;
+  /** 切り離された HEAD が、push 済みの作業ブランチの先端ならその名前。clone した直後はこの状態になる。 */
+  published: string;
   head: string;
   /** 未コミットのファイル数。 */
   dirty: number;
@@ -62,17 +64,23 @@ export function listSubmodules(root: string): Submodule[] {
 
 export function inspect(root: string, submodule: Submodule): State {
   const cwd = join(root, submodule.path);
-  const empty = { branch: '', head: '', dirty: 0, ahead: 0, behind: 0, unpushed: 0, recorded: true };
+  const empty = { branch: '', published: '', head: '', dirty: 0, ahead: 0, behind: 0, unpushed: 0, recorded: true };
   if (!existsSync(join(cwd, '.git'))) return { ...submodule, ...empty, ready: false };
   const head = git(cwd, 'rev-parse', 'HEAD');
   const status = git(cwd, 'status', '--porcelain');
+  const branch = git(cwd, 'branch', '--show-current');
   const [ahead, behind] = git(cwd, 'rev-list', '--left-right', '--count', `HEAD...origin/${submodule.base}`)
     .split(/\s+/)
     .map(Number);
   return {
     ...submodule,
     ready: true,
-    branch: git(cwd, 'branch', '--show-current'),
+    branch,
+    published: branch
+      ? ''
+      : (git(cwd, 'for-each-ref', '--points-at', 'HEAD', '--format=%(refname:lstrip=3)', 'refs/remotes/origin')
+          .split('\n')
+          .find((name) => name && name !== 'HEAD' && name !== submodule.base) ?? ''),
     head,
     dirty: status ? status.split('\n').length : 0,
     ahead: ahead!,
@@ -102,11 +110,12 @@ const CHECKS = ['generate:check', 'typecheck', 'test', 'build'];
 
 /** PR を出すまでに残っている手順。 */
 export function planPullRequest(state: State, scripts: readonly string[], branchName: string): Step[] {
-  const { name, path, base, branch, dirty, ahead } = state;
+  const { name, path, base, branch, published, dirty, ahead } = state;
   const needsBranch = branch === base || branch === '';
-  const target = needsBranch ? branchName : branch;
+  const target = needsBranch ? published || branchName : branch;
   const steps: Step[] = [];
-  if (needsBranch) steps.push({ title: '作業ブランチを作る', command: ['git', '-C', path, 'switch', '-c', target] });
+  if (published) steps.push({ title: '作業ブランチに切り替える', command: ['git', '-C', path, 'switch', target] });
+  else if (needsBranch) steps.push({ title: '作業ブランチを作る', command: ['git', '-C', path, 'switch', '-c', target] });
   for (const script of CHECKS.filter((check) => scripts.includes(check))) {
     steps.push({ title: `検査する（${script}）`, command: ['pnpm', '--filter', name, 'run', script] });
   }
