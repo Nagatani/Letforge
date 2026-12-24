@@ -66,6 +66,17 @@ describe('保存', () => {
     expect(second.getSnapshot().theme).toMatchObject({ preset: 'brutal', muted: true, volume: 0.3 });
   });
 
+  it('利用者が消した上書きは、再読み込みしても初期値から復活しない', () => {
+    const options = { engine: null, storageKey: 'lf', initial: { ui: 'brutal' } as const };
+    const first = createController(options);
+    first.connect();
+    expect(first.getSnapshot().theme.ui).toBe('brutal');
+    first.setPreset('soft');
+    const second = createController(options);
+    second.connect();
+    expect(second.getSnapshot().theme.ui).toBe('soft');
+  });
+
   it('壊れた値や未知の値は捨てる', () => {
     localStorage.setItem('lf', '{broken');
     const controller = createController({ engine: null, storageKey: 'lf' });

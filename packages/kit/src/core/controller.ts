@@ -174,7 +174,9 @@ export function createController(options: ControllerOptions = {}): Controller {
     },
     connect(element = document.documentElement) {
       target = element;
-      if (storageKey) settings = { ...settings, ...load(storageKey) };
+      const saved = storageKey ? load(storageKey) : {};
+      // 保存済みの設定があれば初期値とは混ぜない。混ぜると、利用者が消した上書きが初期値から復活する
+      settings = { ...(saved.preset ? DEFAULTS : settings), ...saved };
       const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : undefined;
       const onSystemChange = () => {
         systemDark = media?.matches ?? false;

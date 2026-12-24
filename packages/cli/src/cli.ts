@@ -1,6 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { COMPONENT_NAMES, componentName, FORMAT_LABEL, FORMATS, pascal, type Format } from './names.ts';
@@ -65,6 +66,13 @@ function oneOf<T extends string>(name: string, value: string | undefined, allowe
   throw new UsageError(`${name} は ${allowed.join(' / ')} のどれかを指定してください: ${value}`);
 }
 
+function checkIcons(names: readonly string[]) {
+  const unknown = names.filter((name) => !iconCatalog.some((icon) => icon.name === name));
+  if (unknown.length > 0) {
+    throw new UsageError(`アイコンが見つかりません: ${unknown.join(', ')}\n一覧: letforge list icons`);
+  }
+}
+
 interface CommonValues {
   format?: string;
   dir?: string;
@@ -83,6 +91,7 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
   if (!existing) {
     return { cwd, project: createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal'), isNew: true };
   }
+  checkIcons(existing.icons);
   if (format && format !== existing.format) {
     throw new UsageError(
       `このプロジェクトは ${existing.format} 形式です（${CONFIG_FILE}）。1 つのプロジェクトで形式は混ぜられません`,
@@ -171,11 +180,7 @@ function add(args: string[], output: Output): number {
       `${FORMAT_LABEL[project.format]} 版がない部品です: ${missing.join(', ')}\n使える名前: ${COMPONENT_NAMES.filter(available).join(', ')}`,
     );
   }
-  const known = new Set(describe(sources).icons.map(({ name }) => name));
-  const unknownIcons = request.extraIcons.filter((name) => !known.has(name));
-  if (unknownIcons.length > 0) {
-    throw new UsageError(`アイコンが見つかりません: ${unknownIcons.join(', ')}\n一覧: letforge list icons`);
-  }
+  checkIcons(request.extraIcons);
 
   const next: Project = { ...project, ...merge(project, { ...request, components }) };
   const dryRun = values['dry-run'];
@@ -184,7 +189,7 @@ function add(args: string[], output: Output): number {
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
     if (next.format !== 'wc' && components.length > 0) {
-      const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'useToast' : pascal(name)));
+      const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'ToastProvider, useToast' : pascal(name)));
       output.log(`使う場所で読み込めます:\n\n  import { ${names.join(', ')} } from '${importPath(next)}';\n`);
     }
   }

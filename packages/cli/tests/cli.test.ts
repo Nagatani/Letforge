@@ -126,7 +126,9 @@ describe('add', () => {
     const app = createApp();
     letforge(app, 'init');
     expect(letforge(app, 'add', 'button', '--format', 'wc').code).toBe(2);
-    for (const broken of ['{', '[]', JSON.stringify({ ...config(app), dir: '../..' })]) {
+    const valid = config(app);
+    for (const patch of [{ dir: '../..' }, { icons: ['nope'] }, { components: { nope: {} } }, null]) {
+      const broken = patch ? JSON.stringify({ ...valid, ...patch }) : '{';
       writeFileSync(join(app, 'letforge.json'), broken);
       expect(letforge(app, 'add', 'button').code, broken).toBe(2);
     }
