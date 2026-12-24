@@ -14,6 +14,8 @@ export interface Install {
   components: Partial<Record<ComponentName, { wired: boolean }>>;
   sound: boolean;
   icons: string[];
+  /** 部品の内側のアイコン（矢印や × など）も、描き方に合わせて切り替えるか。 */
+  iconSets: boolean;
 }
 
 export interface AddRequest {
@@ -33,7 +35,13 @@ export function merge(install: Install, { components, sound, icons, extraIcons }
     next[name] = { wired: wired || (next[name]?.wired ?? false) };
     if (icons) for (const icon of [...roles.map((role) => ICON_ROLES[role]), ...related]) names.add(icon);
   }
-  return { ...install, components: next, sound: install.sound || sound, icons: [...names].sort() };
+  return {
+    ...install,
+    components: next,
+    sound: install.sound || sound,
+    icons: [...names].sort(),
+    iconSets: install.iconSets || icons || names.size > 0,
+  };
 }
 
 const IMPORT = /(\bfrom\s+|\bimport\s+)'([^']+)'/g;
@@ -100,14 +108,17 @@ function pick(source: string, block: RegExp, names: readonly string[], nameOf: (
 }
 
 /** 使うアイコンだけに絞った原本や、不要な機能の空の実装に差し替える。 */
-function overrides(sources: Sources, { format, sound, icons }: Install): Map<string, string> {
+function overrides(sources: Sources, { format, sound, icons, iconSets }: Install): Map<string, string> {
   const read = (id: string) => sources.get(id)!;
   const result = new Map<string, string>();
   if (!sound) result.set('kit/src/core/engine.ts', read('kit/src/core/engine.none.ts'));
 
+  if (!iconSets) {
+    for (const dir of ['react', 'elements']) result.set(`kit/src/${dir}/ui-icons.ts`, read(`kit/src/${dir}/ui-icons.none.ts`));
+  }
+
   if (format === 'wc') {
     if (icons.length === 0) {
-      result.set('kit/src/elements/ui-icons.ts', read('kit/src/elements/ui-icons.none.ts'));
       result.set('kit/src/elements/draw-icon.ts', read('kit/src/elements/draw-icon.none.ts'));
       return result;
     }
@@ -138,7 +149,6 @@ export type IllustrationName = keyof typeof illustrationParts;
     return result;
   }
 
-  if (icons.length === 0) result.set('kit/src/react/ui-icons.ts', read('kit/src/react/ui-icons.none.ts'));
   const roles = Object.entries(ICON_ROLES).filter(([, icon]) => icons.includes(icon));
   const imports = [...new Set(roles.map(([, icon]) => `${pascal(icon)}Icon`))].sort();
   result.set(

@@ -92,3 +92,4 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 - `packages/kit` と `packages/cli` に、実行時の外部依存を加えない。
 - `main` へは PR を通す。CI（`pnpm check` と同じ内容）が通ってからマージする。
 - CLI の出力を変えたら、`packages/cli/package.json` のバージョンを上げる。README の URL も合わせる（テストで検査）。
+  URL が同じままだと `npx` のキャッシュが使われ、以前使った人に変更が届かない。
