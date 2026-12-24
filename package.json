@@ -1,0 +1,29 @@
+{
+  "name": "letforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UI（Trellislet）・アイコン（Glyphlet）・効果音（Plucklet）が連動する統合デザインシステム",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @letforge/hub dev",
+    "build": "pnpm -r build",
+    "typecheck": "tsc --noEmit && pnpm -r typecheck",
+    "test": "pnpm -r test && vitest run --root scripts",
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "letforge": "node packages/cli/src/bin.ts",
+    "submodules:init": "git submodule update --init",
+    "submodules:status": "node scripts/submodules.ts status",
+    "submodules:sync": "node scripts/submodules.ts sync",
+    "submodules:pr": "node scripts/submodules.ts pr"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
