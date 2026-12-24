@@ -1,0 +1,29 @@
+/** コマンドの文字列を組み立てる。ブラウザでも動くように、Node.js の API は使わない。 */
+import type { Format } from './names.ts';
+
+export interface AddOptions {
+  components: readonly string[];
+  format: Format;
+  sound: boolean;
+  icons: boolean;
+  /** 追加でコピーするアイコンの名前。 */
+  extraIcons?: readonly string[];
+}
+
+/** `add` コマンドを組み立てる。`runner` は `npx <URL>` など、CLI を呼び出す部分。 */
+export function buildAddCommand(
+  runner: string,
+  { components, format, sound, icons, extraIcons = [] }: AddOptions,
+): string {
+  return [
+    runner,
+    'add',
+    ...components,
+    `--format ${format}`,
+    sound && '--with-sound',
+    icons && '--with-icons',
+    extraIcons.length > 0 && `--icons ${extraIcons.join(',')}`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}

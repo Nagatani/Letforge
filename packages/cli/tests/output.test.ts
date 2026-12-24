@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+/** 書き出したファイルが、別案件の中で実際に動くことを確かめる。 */
+import { execFile } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { build } from 'vite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FORMATS, type Format } from '../src/names.ts';
+import { createApp, letforge } from './helpers.ts';
+
+const exec = promisify(execFile);
+const FLAGS = [[], ['--with-sound'], ['--with-icons'], ['--with-sound', '--with-icons']];
+const TSC = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
+
+// 導入先でもっとも多い、Vite のひな型相当の設定
+const TSCONFIG = {
+  compilerOptions: {
+    target: 'ES2023',
+    lib: ['ES2023', 'DOM', 'DOM.Iterable'],
+    module: 'ESNext',
+    moduleResolution: 'bundler',
+    jsx: 'react-jsx',
+    types: ['vite/client'],
+    strict: true,
+    noUnusedLocals: true,
+    noUnusedParameters: true,
+    noFallthroughCasesInSwitch: true,
+    noUncheckedIndexedAccess: true,
+    verbatimModuleSyntax: true,
+    erasableSyntaxOnly: true,
+    skipLibCheck: true,
+    noEmit: true,
+  },
+  include: ['src'],
+};
+
+async function check(app: string): Promise<{ code: number; output: string }> {
+  try {
+    const { stdout, stderr } = await exec(process.execPath, [TSC, '-p', app], { cwd: app });
+    return { code: 0, output: stdout + stderr };
+  } catch (error) {
+    const { code, stdout, stderr } = error as { code: number; stdout: string; stderr: string };
+    return { code, output: stdout + stderr };
+  }
+}
+
+describe('型検査', () => {
+  const cases = FORMATS.flatMap((format) => FLAGS.map((flags) => ({ format, flags })));
+  it.each(cases)('$format $flags の全部品が通る', async ({ format, flags }) => {
+    const app = createApp();
+    expect(letforge(app, 'add', '--all', '--format', format, ...flags).code).toBe(0);
+    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(TSCONFIG));
+    expect(await check(app)).toEqual({ code: 0, output: '' });
+  });
+
+  it('型の誤りがあれば検出できる', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button');
+    writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(TSCONFIG));
+    writeFileSync(join(app, 'src/use.tsx'), `import { Button } from './letforge';\nexport const x = <Button size="xl" />;\n`);
+    const { code, output } = await check(app);
+    expect(code).not.toBe(0);
+    expect(output).toContain('src/use.tsx');
+  });
+});
+
+/** 一時フォルダはこのパッケージの外にあるため、Vite の `/@fs/` を通して読み込む。 */
+const load = (app: string, path = 'index.ts') =>
+  import(/* @vite-ignore */ `/@fs/${join(app, 'src/letforge', path).replaceAll('\\', '/').replace(/^\//, '')}`);
+
+/** コピーされたエンジンの `play` を記録に置き換え、鳴った音を返す関数を作る。 */
+async function listen(app: string) {
+  const { engine } = await load(app, 'kit/core/engine.ts');
+  const play = vi.spyOn(engine, 'play').mockReturnValue(true);
+  return async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return play.mock.calls.splice(0).map(([sound]) => sound);
+  };
+}
+
+describe('動作', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it.each<Format>(['react-modules', 'react-layer'])('%s：描画・音・アイコン・テーマが連動する', async (format) => {
+    const app = createApp();
+    letforge(app, 'add', 'button', 'switch', 'alert', '--with-sound', '--with-icons', '--format', format);
+    const { Alert, Button, LetforgeProvider, Switch, useLetforge } = await load(app);
+    const heard = await listen(app);
+    const { act, createElement: h } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+    let api!: { setPreset(name: string): void };
+    const Capture = () => {
+      api = useLetforge();
+      return null;
+    };
+    const root = createRoot(document.body.appendChild(document.createElement('div')));
+    act(() =>
+      root.render(
+        h(LetforgeProvider, null, h(Capture), h(Button, null, '保存'), h(Switch, { label: '通知' }), h(Alert, null, '本文')),
+      ),
+    );
+    act(() => document.querySelector('button')!.click());
+    expect(await heard()).toEqual(['buttonPrimary']);
+    act(() => document.querySelector<HTMLInputElement>('[role="switch"]')!.click());
+    expect(await heard()).toEqual(['toggleOn']);
+
+    const icon = () => document.querySelector('[role="status"] svg')!;
+    expect(icon().getAttribute('stroke-width')).toBe('1.75');
+    act(() => api.setPreset('soft'));
+    expect(document.documentElement.dataset.theme).toBe('soft');
+    expect(icon().querySelector('[data-layer="tone"]')).not.toBeNull();
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('wc：index を読み込むだけで連動する', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', 'alert', '--with-sound', '--with-icons', '--format', 'wc', '--preset', 'brutal');
+    document.body.innerHTML = '<tl-button>保存</tl-button><tl-alert variant="danger">失敗</tl-alert>';
+    const { letforge: controller } = await load(app);
+    const heard = await listen(app);
+    expect(document.documentElement.dataset.theme).toBe('brutal');
+    document.querySelector('tl-button')!.shadowRoot!.querySelector('button')!.click();
+    expect(await heard()).toEqual(['buttonPrimary']);
+    const icon = document.querySelector('tl-alert > lf-icon')!;
+    expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('stroke-width')).toBe('2.75');
+    controller.stop();
+  });
+});
+
+describe('ビルド', () => {
+  const bundle = async (app: string, entry: string) => {
+    writeFileSync(join(app, 'src/main.ts'), entry);
+    writeFileSync(join(app, 'index.html'), '<div id="app"></div><script type="module" src="/src/main.ts"></script>');
+    const result = await build({ root: app, configFile: false, logLevel: 'error', build: { write: false, minify: false } });
+    const { output } = Array.isArray(result) ? result[0]! : (result as Extract<typeof result, { output: unknown }>);
+    return output.map((file) => (file.type === 'chunk' ? file.code : String(file.source))).join('\n');
+  };
+
+  it('Vite でビルドでき、使わないアイコンは含まれない', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', '--with-sound', '--icons', 'trash,bell');
+    const code = await bundle(
+      app,
+      `import './letforge/theme/tokens.css';
+import { Button, TrashIcon } from './letforge';
+console.log(Button, TrashIcon);`,
+    );
+    expect(code).toContain('--tl-accent');
+    expect(code).toContain('TrashIcon');
+    expect(code).not.toContain('BellIcon');
+  });
+
+  it('音を付けなければ、効果音エンジンは含まれない', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', 'switch', '--format', 'wc');
+    const code = await bundle(app, `import './letforge/theme/tokens.css';\nimport './letforge';`);
+    expect(code).toContain('tl-switch');
+    expect(code).not.toContain('createOscillator');
+  });
+});

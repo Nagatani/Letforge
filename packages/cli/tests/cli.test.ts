@@ -1,0 +1,199 @@
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseAdd, run } from '../src/cli.ts';
+import { buildAddCommand } from '../src/command.ts';
+import { FORMATS } from '../src/names.ts';
+import { describe as describeCatalog, readSources } from '../src/registry.ts';
+import { createApp, letforge } from './helpers.ts';
+
+const at = (app: string, path: string) => join(app, 'src/letforge', path);
+const read = (app: string, path: string) => readFileSync(at(app, path), 'utf8');
+const config = (app: string) => JSON.parse(readFileSync(join(app, 'letforge.json'), 'utf8'));
+
+describe('init', () => {
+  it('トークンと共通のファイルだけを置き、音とアイコンの本体は含めない', () => {
+    const app = createApp();
+    expect(letforge(app, 'init', '--preset', 'soft').code).toBe(0);
+    for (const path of ['theme/tokens.css', 'components/lib/cx.ts', 'kit/react/LetforgeProvider.tsx', 'index.ts']) {
+      expect(existsSync(at(app, path)), path).toBe(true);
+    }
+    expect(existsSync(at(app, 'sound-engine'))).toBe(false);
+    expect(existsSync(at(app, 'icons'))).toBe(false);
+    expect(config(app)).toMatchObject({ dir: 'src/letforge', format: 'react-modules', preset: 'soft' });
+  });
+
+  it('書き出し先を選べる。プロジェクトの外には書けない', () => {
+    const app = createApp();
+    expect(letforge(app, 'init', '--dir', './app/ui/').code).toBe(0);
+    expect(existsSync(join(app, 'app/ui/theme/tokens.css'))).toBe(true);
+    const other = createApp();
+    for (const dir of ['../outside', '/tmp/x', '.', 'a/../..']) {
+      expect(letforge(other, 'init', '--dir', dir).code, dir).toBe(2);
+    }
+    expect(existsSync(join(other, 'letforge.json'))).toBe(false);
+  });
+});
+
+describe('add', () => {
+  it('指定した部品と、その依存だけをコピーする', () => {
+    const app = createApp();
+    expect(letforge(app, 'add', 'Button').code).toBe(0);
+    const files = readdirSync(at(app, 'components'), { recursive: true, encoding: 'utf8' }).sort();
+    expect(files).toEqual(['Button.module.css', 'Button.tsx', 'lib', 'lib/cx.ts', 'lib/icons.tsx']);
+    expect(read(app, 'index.ts')).toContain("export * from './components/Button';");
+  });
+
+  it('--with-icons は、使うアイコンだけをコピーする', () => {
+    const app = createApp();
+    letforge(app, 'add', 'alert', '--with-icons', '--icons', 'bell');
+    const names = [...read(app, 'icons/icons.tsx').matchAll(/export const (\w+)/g)].map((match) => match[1]);
+    expect(names).toEqual(['AlertTriangleIcon', 'BellIcon', 'CheckCircleIcon', 'InfoIcon', 'XCircleIcon']);
+    expect(existsSync(at(app, 'sound-engine'))).toBe(false);
+  });
+
+  it('あとから足しても、先に入れた部品と配線は残る', () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', '--with-sound');
+    letforge(app, 'add', 'badge', 'button');
+    letforge(app, 'add', 'alert', '--with-icons');
+    const index = read(app, 'index.ts');
+    expect(index).toContain("'./kit/react/Button'");
+    expect(index).toContain("'./components/Badge'");
+    expect(index).toContain("'./kit/react/Alert'");
+    expect(read(app, 'kit/core/engine.ts')).toContain('../../sound-engine/index');
+  });
+
+  it('編集したファイルは残し、--force のときだけ上書きする', () => {
+    const app = createApp();
+    letforge(app, 'add', 'button');
+    const original = read(app, 'components/Button.tsx');
+    writeFileSync(at(app, 'components/Button.tsx'), `${original}// 自分の変更\n`);
+    const kept = letforge(app, 'add', 'button', 'badge');
+    expect(kept.code).toBe(1);
+    expect(kept.output).toContain('編集済みのため残しました: src/letforge/components/Button.tsx');
+    expect(read(app, 'components/Button.tsx')).toContain('自分の変更');
+    expect(existsSync(at(app, 'components/Badge.tsx'))).toBe(true);
+    expect(letforge(app, 'add', 'button', '--force').code).toBe(0);
+    expect(read(app, 'components/Button.tsx')).toBe(original);
+  });
+
+  it('記録にない既存のファイルも上書きしない', () => {
+    const app = createApp();
+    letforge(app, 'init');
+    rmSync(join(app, 'letforge.json'));
+    writeFileSync(at(app, 'theme/tokens.css'), '/* 自作 */');
+    expect(letforge(app, 'add', 'button').code).toBe(1);
+    expect(read(app, 'theme/tokens.css')).toBe('/* 自作 */');
+  });
+
+  it('--dry-run は何も書き込まない', () => {
+    const app = createApp();
+    const { code, output } = letforge(app, 'add', 'button', '--dry-run');
+    expect(code).toBe(0);
+    expect(output).toContain('追加 src/letforge/components/Button.tsx');
+    expect(existsSync(join(app, 'src'))).toBe(false);
+    expect(existsSync(join(app, 'letforge.json'))).toBe(false);
+  });
+
+  it('Web Components は、React 版の名前でも tl- 付きの名前でも指定できる', () => {
+    const app = createApp();
+    expect(letforge(app, 'add', 'text-input', 'tl-switch', 'progress', '--format', 'wc').code).toBe(0);
+    for (const name of ['tl-input', 'tl-switch', 'tl-progress']) {
+      expect(existsSync(at(app, `web-components/${name}.ts`)), name).toBe(true);
+    }
+    expect(existsSync(at(app, 'components'))).toBe(false);
+  });
+
+  it.each([
+    ['未知の部品', ['add', 'buton'], '部品が見つかりません: buton'],
+    ['プロトタイプの名前', ['add', 'constructor'], '部品が見つかりません'],
+    ['その形式にない部品', ['add', 'drawer', '--format', 'wc'], 'Web Components 版がない部品です: drawer'],
+    ['未知のアイコン', ['add', 'button', '--icons', 'nope'], 'アイコンが見つかりません: nope'],
+    ['未知の形式', ['add', 'button', '--format', 'vue'], '--format は'],
+    ['未知の指定', ['add', 'button', '--with-music'], '--with-music'],
+    ['部品なし', ['add'], '部品を指定してください'],
+    ['未知のコマンド', ['remove'], 'コマンドが見つかりません'],
+  ])('%sは、理由を示して何も書かない', (_, args, message) => {
+    const app = createApp();
+    const { code, output } = letforge(app, ...args);
+    expect(code).toBe(2);
+    expect(output).toContain(message);
+    expect(existsSync(join(app, 'letforge.json'))).toBe(false);
+  });
+
+  it('形式の混在と、壊れた letforge.json を断る', () => {
+    const app = createApp();
+    letforge(app, 'init');
+    expect(letforge(app, 'add', 'button', '--format', 'wc').code).toBe(2);
+    for (const broken of ['{', '[]', JSON.stringify({ ...config(app), dir: '../..' })]) {
+      writeFileSync(join(app, 'letforge.json'), broken);
+      expect(letforge(app, 'add', 'button').code, broken).toBe(2);
+    }
+  });
+});
+
+describe('list', () => {
+  const list = (...args: string[]) => {
+    const lines: string[] = [];
+    const code = run(['list', ...args], { log: (text) => lines.push(text), warn: (text) => lines.push(text) });
+    return { code, output: lines.join('\n') };
+  };
+
+  it('部品・アイコン・効果音を表示する', () => {
+    const { output } = list();
+    for (const text of ['部品（25）', 'アイコン（108）', '効果音（31）', 'data-table', 'check-circle', 'toggleOn']) {
+      expect(output).toContain(text);
+    }
+    expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(31);
+    expect(list('themes').code).toBe(2);
+  });
+
+  it('目録の部品とアイコンが、すべて原本に存在する', () => {
+    const sources = readSources();
+    const { components, icons } = describeCatalog(sources);
+    const known = new Set(icons.map(({ name }) => name));
+    const originals = [...sources.keys()].filter((path) => /^trellislet\/src\/components\/\w+\.tsx$/.test(path));
+    expect(components).toHaveLength(originals.length - 1); // Field は部品の内部だけで使う
+    for (const { name, formats, icons: related } of components) {
+      expect(formats, name).toEqual(expect.arrayContaining(['react-modules', 'react-layer']));
+      expect(related.filter((icon) => !known.has(icon)), name).toEqual([]);
+    }
+  });
+});
+
+describe('コマンドビルダー', () => {
+  it('組み立てたコマンドを解釈すると、元の指定に戻る', () => {
+    for (const format of FORMATS) {
+      for (const [sound, icons] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [] };
+        const command = buildAddCommand('letforge', options);
+        const { values, request } = parseAdd(command.split(' ').slice(2));
+        expect(values.format).toBe(format);
+        expect(request).toEqual({ components: options.components, sound, icons, extraIcons: options.extraIcons });
+      }
+    }
+  });
+});
+
+describe('配布', () => {
+  const root = join(import.meta.dirname, '..');
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+
+  it('実行時の依存がない', () => {
+    expect(pkg).not.toHaveProperty('dependencies');
+    // plan.ts には、書き出すコードのひな型として glyphlet/react の import が文字列で入っている
+    for (const name of readdirSync(join(root, 'src'))) {
+      const code = readFileSync(join(root, 'src', name), 'utf8');
+      const external = [...code.matchAll(/^import .*from '([^.][^']*)';$/gm)].map((match) => match[1]!);
+      expect(external.filter((specifier) => !/^(node:|glyphlet\/react$)/.test(specifier)), name).toEqual([]);
+    }
+  });
+
+  it('README の URL が、現在のバージョンと合っている', () => {
+    for (const path of [join(root, 'README.md'), join(root, '../../README.md')]) {
+      const versions = [...readFileSync(path, 'utf8').matchAll(/letforge-([\d.]+)\.tgz/g)].map((match) => match[1]);
+      expect(new Set(versions), path).toEqual(new Set([pkg.version]));
+    }
+  });
+});
