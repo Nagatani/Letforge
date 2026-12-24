@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createController, PRESETS, sanitizeSettings } from '../src/core';
+import { createController, fitIcon, PRESETS, sanitizeSettings } from '../src/core';
 import { fakeEngine } from './helpers';
 
 const root = document.documentElement;
@@ -16,6 +16,13 @@ describe('テーマの連動', () => {
       expect(state.theme).toBe(preset.sound);
     }
     disconnect();
+  });
+
+  it('ドット絵は 16px の倍数にそろえ、筆の線は少し大きくする', () => {
+    expect([12, 20, 24, 40].map((size) => fitIcon('retro', size))).toEqual([16, 16, 32, 48]);
+    expect(fitIcon('retro', '1em')).toBe('max(16px, round(1em, 16px))');
+    expect(fitIcon('organic', 20)).toBe(24);
+    expect(fitIcon('modern', '1em')).toBe('1em');
   });
 
   it('描き方だけを変えると、そのセットの標準の線幅になる', () => {

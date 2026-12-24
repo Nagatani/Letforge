@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import type { IconRole } from '../core/icons';
-import type { IconVariant } from '../core/presets';
+import { fitIcon, type IconVariant } from '../core/presets';
 import { useLetforgeSnapshot } from './context';
 
 type SvgProps = Omit<SVGProps<SVGSVGElement>, 'ref' | 'children' | 'viewBox' | 'color' | 'strokeWidth'>;
@@ -25,11 +25,15 @@ export interface IconProps extends IconStyleProps {
 }
 
 /** Glyphlet のアイコンを、現在のテーマの描き方で表示する。大きさは文字に合わせる。 */
-export function Icon({ of, size = '1.15em', ...rest }: IconProps) {
-  const { variant, strokeWidth } = useLetforgeSnapshot().theme.icon;
+export function Icon({ of, size = '1.15em', style, ...rest }: IconProps) {
+  const { icon } = useLetforgeSnapshot().theme;
+  const variant = rest.variant ?? icon.variant;
   // 対応していない描き方を渡されたアイコンは、線画で表示される
   const Glyph = of as ComponentType<IconStyleProps>;
-  return <Glyph variant={variant} strokeWidth={strokeWidth} size={size} {...rest} />;
+  const fitted = fitIcon(variant, size);
+  // SVG の属性には calc() や round() を書けないので、CSS で大きさを決める
+  const box = fitted === size ? style : { width: fitted, height: fitted, ...style };
+  return <Glyph strokeWidth={icon.strokeWidth} size={size} {...rest} variant={variant} style={box} />;
 }
 
 export interface IconLabelProps {

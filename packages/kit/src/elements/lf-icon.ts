@@ -1,8 +1,9 @@
 import type { Controller } from '../core/controller';
+import { fitIcon, type IconVariant } from '../core/presets';
 import { drawIcon } from './draw-icon';
 
-const STYLES = `
-:host { display: inline-flex; flex: none; width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
+const styles = (variant: IconVariant) => `
+:host { display: inline-flex; flex: none; width: ${fitIcon(variant, '1.15em')}; height: ${fitIcon(variant, '1.15em')}; vertical-align: -0.2em; }
 :host([hidden]) { display: none; }
 svg { display: block; width: 100%; height: 100%; }`;
 
@@ -40,7 +41,7 @@ export function defineIcon(controller: Controller): void {
     #draw() {
       const { icon } = current.getSnapshot().theme;
       const svg = drawIcon(this.getAttribute('name') ?? '', { ...icon, title: this.getAttribute('label') ?? undefined });
-      this.#root.innerHTML = `<style>${STYLES}</style>${svg ?? ''}`;
+      this.#root.innerHTML = `<style>${styles(icon.variant)}</style>${svg ?? ''}`;
     }
   }
   customElements.define('lf-icon', LfIcon);

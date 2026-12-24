@@ -16,17 +16,17 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | `soft` | 大きな丸み、青緑 | Duotone | Organic |
 | `brutal` | 角なし、太い枠、朱色 | Outline（太線） | Retro 8-bit |
 | `formal` | 紺と罫線、業務画面向け | Outline（細線） | Modern |
-| `classic` | 明朝体と生成り、書類向け | Organic（筆の線） | Organic |
-| `cyber` | 直角とネオン | Cyberpunk（面取りと残像） | Cyberpunk |
+| `classic` | 明朝体と生成り、書類向け | Organic（太い筆の線） | Organic |
+| `cyber` | 直角とネオン | Cyberpunk（直線と切り欠き） | Cyberpunk |
 
-アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk` の 6 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。
+アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk` の 6 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。`retro` は 16px の倍数にそろえて、ドットがにじまないようにします。
 
 ## 自分のプロジェクトで使う
 
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.2.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.3.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。

@@ -8,7 +8,20 @@ export const ICON_VARIANTS = ['outline', 'duotone', 'modern', 'organic', 'retro'
 export type IconVariant = (typeof ICON_VARIANTS)[number];
 
 /** 描き方だけを変えたときの線幅。ここにないものは、プリセットの線幅を引き継ぐ。`retro` はドット絵なので使わない。 */
-export const VARIANT_STROKE: Partial<Record<IconVariant, number>> = { modern: 1.5, organic: 1.75, cyberpunk: 1.75 };
+export const VARIANT_STROKE: Partial<Record<IconVariant, number>> = { modern: 1.5, organic: 2.5, cyberpunk: 2 };
+
+/**
+ * 描き方に合う大きさにする。
+ * - `retro` は 16px の倍数にそろえる。1 ドットが整数の画素になり、にじまない
+ * - `organic` は筆のゆらぎがつぶれないよう、少し大きくする
+ */
+export function fitIcon(variant: IconVariant, size: number | string): number | string {
+  if (variant === 'retro') {
+    return typeof size === 'number' ? Math.max(1, Math.round(size / 16)) * 16 : `max(16px, round(${size}, 16px))`;
+  }
+  if (variant === 'organic') return typeof size === 'number' ? Math.round(size * 1.2) : `calc(${size} * 1.2)`;
+  return size;
+}
 
 export interface IconStyle {
   variant: IconVariant;
@@ -28,8 +41,8 @@ export const PRESETS: Readonly<Record<PresetName, Preset>> = {
   soft: { ui: 'soft', icon: { variant: 'duotone', strokeWidth: 2 }, sound: 'organic' },
   brutal: { ui: 'brutal', icon: { variant: 'outline', strokeWidth: 2.75 }, sound: 'retro' },
   formal: { ui: 'formal', icon: { variant: 'outline', strokeWidth: 1.5 }, sound: 'modern' },
-  classic: { ui: 'classic', icon: { variant: 'organic', strokeWidth: 1.75 }, sound: 'organic' },
-  cyber: { ui: 'cyber', icon: { variant: 'cyberpunk', strokeWidth: 1.75 }, sound: 'cyberpunk' },
+  classic: { ui: 'classic', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'organic' },
+  cyber: { ui: 'cyber', icon: { variant: 'cyberpunk', strokeWidth: 2 }, sound: 'cyberpunk' },
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];

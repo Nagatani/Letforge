@@ -1,4 +1,4 @@
-import { PRESETS, PRESET_NAMES, type PresetName } from '@letforge/kit';
+import { fitIcon, PRESETS, PRESET_NAMES, type PresetName } from '@letforge/kit';
 import { useLetforge } from '@letforge/kit/react';
 import { BellIcon, CheckCircleIcon, FolderIcon, HeartIcon, MusicIcon } from 'glyphlet/react/switchable';
 import { PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
@@ -9,7 +9,7 @@ const NOTE: Record<PresetName, string> = {
   brutal: '太い枠と、8 ビットの電子音',
   formal: '紺と罫線の、業務画面向け',
   classic: '明朝体と筆の線の、書類向け',
-  cyber: 'ネオンの光と、面取りした線',
+  cyber: 'ネオンの光と、直線だけの角張った線',
 };
 
 /** すべてのプリセットを、それぞれの見た目のまま並べた選択肢。 */
@@ -34,7 +34,7 @@ export function PresetCards() {
           >
             <span className="preset-icons">
               {[FolderIcon, HeartIcon, BellIcon, CheckCircleIcon].map((Glyph, index) => (
-                <Glyph key={index} size={26} {...icon} />
+                <Glyph key={index} size={fitIcon(icon.variant, 26)} {...icon} />
               ))}
             </span>
             <span className="preset-name">{PRESET_LABEL[name]}</span>

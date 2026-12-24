@@ -1,9 +1,9 @@
-import { ICON_VARIANTS } from '@letforge/kit';
+import { fitIcon, ICON_VARIANTS, VARIANT_STROKE } from '@letforge/kit';
 import { useLetforge } from '@letforge/kit/react';
-import { BellIcon, CalendarIcon, FileIcon, HeartIcon, MailIcon, SearchIcon, SettingsIcon, TrashIcon } from 'glyphlet/react/switchable';
+import { BellIcon, CalendarIcon, FileIcon, HeartIcon, SearchIcon, SettingsIcon, TrashIcon } from 'glyphlet/react/switchable';
 import { ICON_LABEL } from '../lib/labels';
 
-const SAMPLES = [BellIcon, CalendarIcon, FileIcon, HeartIcon, MailIcon, SearchIcon, SettingsIcon, TrashIcon];
+const SAMPLES = [BellIcon, CalendarIcon, FileIcon, HeartIcon, SearchIcon, SettingsIcon, TrashIcon];
 
 /** 6 種の描き方を並べた選択肢。部品の中の矢印やチェックも一緒に変わる。 */
 export function IconSetCards() {
@@ -23,7 +23,7 @@ export function IconSetCards() {
         >
           <span className="icon-samples">
             {SAMPLES.map((Glyph, index) => (
-              <Glyph key={index} size={24} variant={variant} />
+              <Glyph key={index} size={fitIcon(variant, 24)} variant={variant} strokeWidth={VARIANT_STROKE[variant] ?? 2} />
             ))}
           </span>
           {ICON_LABEL[variant]}

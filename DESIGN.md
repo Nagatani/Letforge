@@ -72,8 +72,8 @@ src/elements/   startLetforge()、<lf-icon>
 | `soft` | `soft` | Duotone、線幅 2 | `organic` |
 | `brutal` | `brutal` | Outline、線幅 2.75 | `retro` |
 | `formal` | `formal` | Outline、線幅 1.5 | `modern` |
-| `classic` | `classic` | Organic、線幅 1.75 | `organic` |
-| `cyber` | `cyber` | Cyberpunk、線幅 1.75 | `cyberpunk` |
+| `classic` | `classic` | Organic、線幅 2.5 | `organic` |
+| `cyber` | `cyber` | Cyberpunk、線幅 2 | `cyberpunk` |
 
 `ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
 上書きを残したまま変えるときは `update({ preset })` を使う。
@@ -89,6 +89,11 @@ src/elements/   startLetforge()、<lf-icon>
 
 ×、矢印、チェックなど Trellislet が内側で使うアイコンも、描き方に合わせる。React 版は `LetforgeProvider` が `IconSetProvider` を、
 Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` と `duotone` では Trellislet の標準のアイコンを使う。
+
+### アイコンの大きさ
+
+`fitIcon()` が描き方に合う大きさに直す。`retro` は 16px の倍数にそろえ、1 ドットを整数の画素にする。
+`organic` は筆のゆらぎがつぶれないよう 1.2 倍にし、線幅も 2.5 にする。
 
 ### 音とアイコンの接点は 3 ファイルに限る
 
