@@ -24,7 +24,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | | Plucklet | Glyphlet | Trellislet |
 | --- | --- | --- | --- |
 | 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
-| 規模 | 31 音 × 4 テーマ | アイコン 108、イラスト 10 | React 25 種、Web Components 15 種 |
+| 規模 | 31 音 × 4 テーマ | アイコン 108 × 6 種の描き方、イラスト 10 | React 56 種、Web Components 22 種 |
 | テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
 | 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
 | 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |
@@ -71,6 +71,9 @@ src/elements/   startLetforge()、<lf-icon>
 | `minimal` | `minimal` | Outline、線幅 1.75 | `modern` |
 | `soft` | `soft` | Duotone、線幅 2 | `organic` |
 | `brutal` | `brutal` | Outline、線幅 2.75 | `retro` |
+| `formal` | `formal` | Outline、線幅 1.5 | `modern` |
+| `classic` | `classic` | Organic、線幅 1.75 | `organic` |
+| `cyber` | `cyber` | Cyberpunk、線幅 1.75 | `cyberpunk` |
 
 `ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
 上書きを残したまま変えるときは `update({ preset })` を使う。
@@ -82,10 +85,15 @@ src/elements/   startLetforge()、<lf-icon>
 
 > 明示的な `play()` ＞ 通知 ＞ 部品に指定した音（`sound`） ＞ 開閉 ＞ 切り替え ＞ 押下
 
-### 音とアイコンの接点は 2 ファイルに限る
+### 部品の中のアイコン
 
-`core/engine.ts` と `icon-set.ts` だけが Plucklet と Glyphlet を import する。CLI は音やアイコンが不要なとき、
-この 2 つを空の実装に差し替える。部品側に分岐は要らない。
+×、矢印、チェックなど Trellislet が内側で使うアイコンも、描き方に合わせる。React 版は `LetforgeProvider` が `IconSetProvider` を、
+Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` と `duotone` では Trellislet の標準のアイコンを使う。
+
+### 音とアイコンの接点は 3 ファイルに限る
+
+`core/engine.ts`、`react/icon-set.ts`、`elements/draw-icon.ts` だけが Plucklet と Glyphlet を import する。CLI は音やアイコンが不要なとき、
+これらと `ui-icons.ts` を空の実装に差し替える。部品側に分岐は要らない。
 
 ## 5. CLI（`packages/cli`）
 

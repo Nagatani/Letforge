@@ -2,6 +2,7 @@ import { createController, type Controller, type ControllerOptions } from '../co
 import { connectIcons } from './connect-icons';
 import { connectSounds } from './connect-sounds';
 import { defineIcon } from './lf-icon';
+import { applyUiIcons } from './ui-icons';
 
 export * from '../core/index';
 export { connectIcons, connectSounds, defineIcon };
@@ -27,7 +28,15 @@ export interface Letforge extends Controller {
 export function startLetforge({ root = document, ...options }: StartOptions = {}): Letforge {
   const controller = createController(options);
   defineIcon(controller);
+  let variant = controller.getSnapshot().theme.icon.variant;
+  applyUiIcons(variant);
   const stops = [
+    controller.subscribe(() => {
+      const next = controller.getSnapshot().theme.icon.variant;
+      if (next === variant) return;
+      variant = next;
+      applyUiIcons(next);
+    }),
     controller.connect(root instanceof HTMLElement ? root : undefined),
     connectSounds(root, controller),
     connectIcons(root),

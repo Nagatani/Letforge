@@ -20,8 +20,9 @@ import {
   type DataTableColumn,
 } from '@letforge/kit/react';
 import { CATEGORIES, SOUND_IDS, SOUNDS, type SoundId } from 'plucklet';
-import { CopyIcon, MenuIcon, PlayIcon, PlusIcon, TrashIcon } from 'glyphlet/react';
+import { CopyIcon, MenuIcon, PlayIcon, PlusIcon, TrashIcon } from 'glyphlet/react/switchable';
 import { useState } from 'react';
+import { IconSetCards } from '../parts/IconSetCards';
 import { PresetCards } from '../parts/PresetCards';
 import { ThemeControls } from '../parts/ThemeControls';
 
@@ -41,7 +42,7 @@ export function HomePage() {
   return (
     <>
       <h1 className="title">見た目、アイコン、操作音を、まとめて切り替える</h1>
-      <p className="lead">下の 3 つから選ぶと、この画面全体が変わります。選んだら、部品を触って音も確かめてください。</p>
+      <p className="lead">下の 6 つから選ぶと、この画面全体が変わります。選んだら、部品を触って音も確かめてください。</p>
       <PresetCards />
       <section className="section" aria-labelledby="try">
         <h2 id="try">触ってみる</h2>
@@ -53,6 +54,11 @@ export function HomePage() {
           <NavigationCard />
           <InputsCard />
         </div>
+      </section>
+      <section className="section" aria-labelledby="icons">
+        <h2 id="icons">アイコンだけを切り替える</h2>
+        <p className="hint">部品の中の矢印やチェックも、選んだ描き方に変わります。Modern から Cyberpunk までは、同じ名前の効果音に合わせて描いたものです。</p>
+        <IconSetCards />
       </section>
       <section className="section" aria-labelledby="mix">
         <h2 id="mix">組み合わせを変える</h2>

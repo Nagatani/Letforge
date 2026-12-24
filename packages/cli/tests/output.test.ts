@@ -112,6 +112,8 @@ describe('動作', () => {
     act(() => api.setPreset('soft'));
     expect(document.documentElement.dataset.theme).toBe('soft');
     expect(icon().querySelector('[data-layer="tone"]')).not.toBeNull();
+    act(() => api.setPreset('cyber'));
+    expect(icon().getAttribute('stroke-linejoin')).toBe('miter');
     act(() => root.unmount());
     vi.unstubAllGlobals();
   });
@@ -127,6 +129,8 @@ describe('動作', () => {
     expect(await heard()).toEqual(['buttonPrimary']);
     const icon = document.querySelector('tl-alert > lf-icon')!;
     expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('stroke-width')).toBe('2.75');
+    controller.setPreset('cyber');
+    expect(icon.shadowRoot!.querySelector('svg')?.getAttribute('stroke-linejoin')).toBe('miter');
     controller.stop();
   });
 });

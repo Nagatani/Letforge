@@ -40,7 +40,7 @@ describe('add', () => {
     const app = createApp();
     expect(letforge(app, 'add', 'Button').code).toBe(0);
     const files = readdirSync(at(app, 'components'), { recursive: true, encoding: 'utf8' }).sort();
-    expect(files).toEqual(['Button.module.css', 'Button.tsx', 'lib', 'lib/cx.ts', 'lib/icons.tsx']);
+    expect(files).toEqual(['Button.module.css', 'Button.tsx', 'IconSetProvider.tsx', 'lib', 'lib/cx.ts', 'lib/icons.tsx']);
     expect(read(app, 'index.ts')).toContain("export * from './components/Button';");
   });
 
@@ -49,6 +49,9 @@ describe('add', () => {
     letforge(app, 'add', 'alert', '--with-icons', '--icons', 'bell');
     const names = [...read(app, 'icons/icons.tsx').matchAll(/export const (\w+)/g)].map((match) => match[1]);
     expect(names).toEqual(['AlertTriangleIcon', 'BellIcon', 'CheckCircleIcon', 'InfoIcon', 'XCircleIcon']);
+    for (const file of ['icons/switchable.tsx', 'icons/sets/retro.tsx']) {
+      expect([...read(app, file).matchAll(/export const (\w+)/g)].map((match) => match[1]), file).toEqual(names);
+    }
     expect(existsSync(at(app, 'sound-engine'))).toBe(false);
   });
 
@@ -144,7 +147,7 @@ describe('list', () => {
 
   it('部品・アイコン・効果音を表示する', () => {
     const { output } = list();
-    for (const text of ['部品（25）', 'アイコン（108）', '効果音（31）', 'data-table', 'check-circle', 'toggleOn']) {
+    for (const text of ['部品（56）', 'アイコン（108）', '効果音（31）', 'data-table', 'check-circle', 'toggleOn']) {
       expect(output).toContain(text);
     }
     expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(31);
@@ -156,7 +159,7 @@ describe('list', () => {
     const { components, icons } = describeCatalog(sources);
     const known = new Set(icons.map(({ name }) => name));
     const originals = [...sources.keys()].filter((path) => /^trellislet\/src\/components\/\w+\.tsx$/.test(path));
-    expect(components).toHaveLength(originals.length - 1); // Field は部品の内部だけで使う
+    expect(components).toHaveLength(originals.length - 2); // Field は部品の内部、IconSetProvider は kit が使う
     for (const { name, formats, icons: related } of components) {
       expect(formats, name).toEqual(expect.arrayContaining(['react-modules', 'react-layer']));
       expect(related.filter((icon) => !known.has(icon)), name).toEqual([]);
@@ -184,11 +187,11 @@ describe('配布', () => {
 
   it('実行時の依存がない', () => {
     expect(pkg).not.toHaveProperty('dependencies');
-    // plan.ts には、書き出すコードのひな型として glyphlet/react の import が文字列で入っている
+    // plan.ts には、書き出すコードのひな型として glyphlet/react/switchable の import が文字列で入っている
     for (const name of readdirSync(join(root, 'src'))) {
       const code = readFileSync(join(root, 'src', name), 'utf8');
       const external = [...code.matchAll(/^import .*from '([^.][^']*)';$/gm)].map((match) => match[1]!);
-      expect(external.filter((specifier) => !/^(node:|glyphlet\/react$)/.test(specifier)), name).toEqual([]);
+      expect(external.filter((specifier) => !/^(node:|glyphlet\/react\/switchable$)/.test(specifier)), name).toEqual([]);
     }
   });
 

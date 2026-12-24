@@ -55,7 +55,7 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
     emit(detail.open ? 'disclosure.open' : 'disclosure.close', settingOf(host.closest('[data-sound]') ?? host));
   });
   listen('tl-close', (_event, host) => {
-    if (host.localName === 'tl-alert') emit('alert.close', settingOf(host));
+    if (host.localName === 'tl-alert' || host.localName === 'tl-banner') emit('alert.close', settingOf(host));
   });
 
   // close() による終了ではイベントが起きないため、tl-modal は open 属性の変化で見分ける

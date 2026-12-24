@@ -37,7 +37,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.1.0.tgz add button modal --wi
 | 指定 | 内容 |
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
-| `--preset minimal \| soft \| brutal` | 最初のテーマ |
+| `--preset minimal \| soft \| brutal \| formal \| classic \| cyber` | 最初のテーマ |
 | `--force` | 編集済みのファイルも上書きする |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
 | `--cwd <フォルダ>` | 対象のプロジェクト |

@@ -1,15 +1,18 @@
 import { PRESETS, PRESET_NAMES, type PresetName } from '@letforge/kit';
 import { useLetforge } from '@letforge/kit/react';
-import { BellIcon, CheckCircleIcon, FolderIcon, HeartIcon, MusicIcon } from 'glyphlet/react';
+import { BellIcon, CheckCircleIcon, FolderIcon, HeartIcon, MusicIcon } from 'glyphlet/react/switchable';
 import { PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
 
 const NOTE: Record<PresetName, string> = {
   minimal: '細い罫線と、短く丸い音',
   soft: '大きな丸みと、木や水の響き',
   brutal: '太い枠と、8 ビットの電子音',
+  formal: '紺と罫線の、業務画面向け',
+  classic: '明朝体と筆の線の、書類向け',
+  cyber: 'ネオンの光と、面取りした線',
 };
 
-/** 3 つのプリセットを、それぞれの見た目のまま並べた選択肢。 */
+/** すべてのプリセットを、それぞれの見た目のまま並べた選択肢。 */
 export function PresetCards() {
   const { preset, mode, setPreset, play } = useLetforge();
   return (

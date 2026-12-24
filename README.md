@@ -6,8 +6,8 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 | 役割 | ライブラリ | 内容 |
 | --- | --- | --- |
-| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 25 種、Web Components 15 種 |
-| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種、イラスト 10 種 |
+| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 56 種、Web Components 22 種（6 テーマ） |
+| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 6 種の描き方、イラスト 10 種 |
 | 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 31 音 × 4 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
@@ -15,6 +15,11 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | `minimal` | 細い罫線、墨色 | Outline | Modern |
 | `soft` | 大きな丸み、青緑 | Duotone | Organic |
 | `brutal` | 角なし、太い枠、朱色 | Outline（太線） | Retro 8-bit |
+| `formal` | 紺と罫線、業務画面向け | Outline（細線） | Modern |
+| `classic` | 明朝体と生成り、書類向け | Organic（筆の線） | Organic |
+| `cyber` | 直角とネオン | Cyberpunk（面取りと残像） | Cyberpunk |
+
+アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk` の 6 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。
 
 ## 自分のプロジェクトで使う
 

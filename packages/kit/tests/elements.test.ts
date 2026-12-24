@@ -78,3 +78,15 @@ describe('startLetforge', () => {
     expect(heard()).toEqual([]);
   });
 });
+
+it('要素が内側で使うアイコンも描き方に合わせて変わり、バナーを閉じると音が鳴る', () => {
+  const { heard, letforge } = start('<tl-checkbox checked>同意</tl-checkbox><tl-banner closable>お知らせ</tl-banner>');
+  const fill = () => $('tl-checkbox').shadowRoot!.querySelector('svg')!.getAttribute('fill');
+  expect(fill()).toBe('none');
+  letforge.update({ icon: { variant: 'retro' } });
+  expect(fill()).toBe('currentColor');
+  letforge.setPreset('minimal');
+  expect(fill()).toBe('none');
+  inner($('tl-banner'), 'button').click();
+  expect(heard()).toEqual(['popupClose']);
+});

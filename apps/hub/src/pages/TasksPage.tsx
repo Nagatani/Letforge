@@ -11,7 +11,8 @@ import {
   useSound,
   useToast,
 } from '@letforge/kit/react';
-import { EmptyStateIllustration, NoResultsIllustration, PlusIcon, TrashIcon, UploadCompleteIllustration } from 'glyphlet/react';
+import { EmptyStateIllustration, NoResultsIllustration, UploadCompleteIllustration } from 'glyphlet/react';
+import { PlusIcon, TrashIcon } from 'glyphlet/react/switchable';
 import { useRef, useState, type SubmitEvent } from 'react';
 import {
   isTasks,

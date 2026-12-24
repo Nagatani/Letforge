@@ -26,6 +26,7 @@ export const SOUND_EVENTS = {
   'drawer.close': 'drawerClose',
   'alert.close': 'popupClose',
 
+  'menu.select': 'softTap',
   'item.remove': 'trash',
   'toast.neutral': 'message',
   'toast.success': 'success',
@@ -42,7 +43,7 @@ export type SoundMap = Partial<Record<SoundEvent, SoundId | null>>;
 export type SoundSetting = SoundId | false;
 
 const STRONG = 3;
-const PRIORITY: Record<string, number> = { press: 0, modal: 2, drawer: 2, alert: 2, item: STRONG, toast: STRONG };
+const PRIORITY: Record<string, number> = { press: 0, menu: 1.5, modal: 2, drawer: 2, alert: 2, item: STRONG, toast: STRONG };
 
 /** 部品の `sound` で指定された音の強さ。開閉などの付随する音には勝ち、結果の通知には譲る。 */
 export const SPECIFIED = STRONG - 0.5;

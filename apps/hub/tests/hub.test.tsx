@@ -37,11 +37,11 @@ afterEach(() => {
 });
 
 describe('画面', () => {
-  it('ヘッダーのプリセットで、画面全体のテーマが変わる', () => {
+  it('プリセットのカードで、画面全体とヘッダーのテーマが変わる', () => {
     open('#/');
-    click('.presets button', 'Brutal');
-    expect(document.documentElement.dataset.theme).toBe('brutal');
-    expect(find('.presets [aria-pressed="true"]').textContent).toBe('Brutal');
+    click('.preset-card', 'Cyber');
+    expect(document.documentElement.dataset.theme).toBe('cyber');
+    expect(find('.presets [role="combobox"]').textContent).toContain('Cyber');
   });
 
   it('タスクを削除しても、「元に戻す」で同じ位置に戻る', () => {
@@ -52,6 +52,22 @@ describe('画面', () => {
     expect(titles()).toHaveLength(before.length - 1);
     click('button', '元に戻す');
     expect(titles()).toEqual(before);
+  });
+
+  it('稟議書は、入力から決裁まで進める', async () => {
+    open('#/application');
+    click('button', '確認へ進む');
+    expect(find('tfoot tr:last-child').textContent).toBe('合計2,151,600');
+    click('button', '提出する');
+    click('.row button', '決裁する');
+    await act(async () => find('[role="alertdialog"] button', '決裁する').click());
+    expect(find('main header', '稟議書').textContent).toContain('決裁済み');
+  });
+
+  it('アイコンの描き方を選ぶと、部品の中のアイコンも変わる', () => {
+    open('#/');
+    click('.icon-card', 'Retro 8-bit');
+    expect(document.querySelector('.presets svg')!.getAttribute('stroke')).toBeNull();
   });
 
   it('コマンドビルダーは、形式にない部品をコマンドに含めない', () => {
@@ -90,6 +106,6 @@ describe('タスクの操作', () => {
   });
 
   it('目録に部品・アイコン・効果音がそろっている', () => {
-    expect([catalog.components.length, catalog.icons.length, catalog.sounds.length]).toEqual([25, 108, 31]);
+    expect([catalog.components.length, catalog.icons.length, catalog.sounds.length]).toEqual([56, 108, 31]);
   });
 });

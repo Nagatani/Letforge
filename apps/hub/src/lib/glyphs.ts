@@ -1,5 +1,5 @@
 import type { IconComponent } from '@letforge/kit/react';
-import * as glyphs from 'glyphlet/react';
+import * as glyphs from 'glyphlet/react/switchable';
 
 /** `check-circle` のような名前からアイコンを引く。名前で扱うのは目録を表示する画面だけ。 */
 export function glyph(name: string): IconComponent {
