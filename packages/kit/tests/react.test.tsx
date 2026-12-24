@@ -16,6 +16,7 @@ import {
   LetforgeProvider,
   Menu,
   Modal,
+  NumberInput,
   Pagination,
   RadioGroup,
   SegmentedControl,
@@ -89,13 +90,37 @@ describe('音の配線', () => {
       </>,
     );
     click($('input[type="radio"]'));
-    expect(heard()).toEqual(['checkboxOn']);
+    expect(heard()).toEqual(['select']);
     click(byText('[role="tab"]', '通知'));
     expect(heard()).toEqual(['tabSwitch']);
     click($('[aria-label="次のページ"]'));
     expect(heard()).toEqual(['swipe']);
     click($('[aria-label="下書きを削除"]'));
     expect(heard()).toEqual(['trash']);
+  });
+
+  it('NumberInput は、増えたか減ったかで違う音になる', () => {
+    const Controlled = () => {
+      const [value, setValue] = useState<number | null>(5);
+      return <NumberInput aria-label="数量" value={value} onValueChange={setValue} />;
+    };
+    const { heard } = renderKit(
+      <>
+        <Controlled />
+        <NumberInput aria-label="予備" min={0} />
+      </>,
+    );
+    const buttons = (label: string) => document.querySelectorAll<HTMLElement>(`[aria-label="${label}"]`);
+    click(buttons('増やす')[0]!);
+    expect(heard()).toEqual(['increase']);
+    click(buttons('減らす')[0]!);
+    expect(heard()).toEqual(['decrease']);
+    click(buttons('増やす')[1]!); // 空欄から
+    expect(heard()).toEqual(['increase']);
+    click(buttons('増やす')[1]!);
+    expect(heard()).toEqual(['increase']);
+    click(buttons('減らす')[1]!);
+    expect(heard()).toEqual(['decrease']);
   });
 
   it('Slider は、速く動かしても鳴らしすぎない', () => {
@@ -248,7 +273,7 @@ describe('追加した部品', () => {
     click($('[role="menuitem"]'));
     expect(heard()).toEqual(['softTap']);
     click($('input[value="y"]'));
-    expect(heard()).toEqual(['checkboxOn']);
+    expect(heard()).toEqual(['select']);
     click($('[aria-label*="総務部"]'));
     expect(heard()).toEqual(['trash']);
     click($('[role="treeitem"] svg').parentElement!);

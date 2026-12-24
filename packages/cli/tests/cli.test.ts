@@ -156,10 +156,10 @@ describe('list', () => {
 
   it('部品・アイコン・効果音を表示する', () => {
     const { output } = list();
-    for (const text of ['部品（56）', 'アイコン（108）', '効果音（31）', 'data-table', 'check-circle', 'toggleOn']) {
+    for (const text of ['部品（56）', 'アイコン（108）', '効果音（56）', 'data-table', 'check-circle', 'toggleOn']) {
       expect(output).toContain(text);
     }
-    expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(31);
+    expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(56);
     expect(list('themes').code).toBe(2);
   });
 

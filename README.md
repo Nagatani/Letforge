@@ -8,7 +8,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | --- | --- | --- |
 | UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 56 種、Web Components 22 種（6 テーマ） |
 | アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 6 種の描き方、イラスト 10 種 |
-| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 31 音 × 4 テーマ |
+| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 56 音 × 6 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.4.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.5.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。
@@ -48,6 +48,7 @@ update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
 ```
 
 - 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。
+- 音色は `modern`、`organic`、`retro`、`cyberpunk`、`felt`（弱音のピアノ）、`mechanical`（タイプライターと小さなベル）の 6 種です。後ろの 2 つはプリセットには入っておらず、`update({ sound: 'felt' })` のように選びます。
 - 同時に起きた音は、もっとも大事な 1 つだけが鳴ります。
 - ブラウザの制限により、最初のクリックやキー入力までは音が鳴りません。
 

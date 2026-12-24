@@ -87,6 +87,12 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 1. `packages/kit/src/core/components.ts` に、音とアイコンの関係を書く
 2. 音やアイコンを付けるなら `packages/kit/src/react/<名前>.tsx` を作り、`index.ts` に加える
 
+## 音を増やすとき
+
+1. Plucklet の `catalog.ts` と `themes/` に、全テーマ分のレシピを加える
+2. `npm run calibrate` で音量を揃え、`npm run audit:audio` で確かめる
+3. 部品の操作で鳴らすなら `packages/kit/src/core/events.ts` の対応表と `components.ts` に加える
+
 ## 約束
 
 - `packages/kit` と `packages/cli` に、実行時の外部依存を加えない。
