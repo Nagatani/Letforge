@@ -19,7 +19,7 @@ export function FileUpload({ sound, value, defaultValue, onValueChange, onReject
       onValueChange={(next) => {
         const before = value ?? inner.current;
         inner.current = next;
-        emit(next.length < before.length ? 'item.remove' : 'choice.change', sound);
+        emit(next.length < before.length ? 'item.remove' : 'file.add', sound);
         onValueChange?.(next);
       }}
       onReject={(rejected) => {

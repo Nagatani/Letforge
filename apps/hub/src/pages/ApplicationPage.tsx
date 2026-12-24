@@ -157,7 +157,7 @@ export function ApplicationPage() {
             <Button variant="outline" onClick={() => setStep(done ? 0 : step - 1)}>
               {done ? '最初からやり直す' : '戻る'}
             </Button>
-            {!done && <Button onClick={() => (step === 1 ? setStep(2) : setAsking(true))}>{step === 1 ? '提出する' : '決裁する'}</Button>}
+            {!done && <Button sound={step === 1 ? 'send' : undefined} onClick={() => (step === 1 ? setStep(2) : setAsking(true))}>{step === 1 ? '提出する' : '決裁する'}</Button>}
           </div>
         </>
       )}
@@ -166,7 +166,7 @@ export function ApplicationPage() {
         onClose={() => setAsking(false)}
         onConfirm={() => {
           setStep(3);
-          toast({ variant: 'success', title: '決裁しました' });
+          toast({ variant: 'success', title: '決裁しました', sound: 'stamp' });
         }}
         title="この稟議を決裁しますか"
         description={`合計 ${yen(subtotal + tax)} 円の購入手続きに進みます。`}

@@ -23,4 +23,6 @@ export const SOUND_LABEL: Record<SoundTheme, string> = {
   organic: 'Organic',
   retro: 'Retro 8-bit',
   cyberpunk: 'Cyberpunk',
+  felt: 'Felt',
+  mechanical: 'Mechanical',
 };
