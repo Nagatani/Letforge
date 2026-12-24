@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs';
+import { describe, readSources } from '@letforge/cli/registry';
+import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
+
+/** CLI の目録を、`letforge list` と同じ処理で作って画面に渡す。 */
+function catalog(): Plugin {
+  const id = 'virtual:letforge-catalog';
+  return {
+    name: 'letforge-catalog',
+    resolveId: (source) => (source === id ? `\0${id}` : undefined),
+    load(source) {
+      if (source !== `\0${id}`) return;
+      const pkg = readFileSync(new URL('../../packages/cli/package.json', import.meta.url), 'utf8');
+      return `export const catalog = ${JSON.stringify(describe(readSources()))};
+export const version = ${JSON.stringify(JSON.parse(pkg).version)};`;
+    },
+  };
+}
+
+export default defineConfig({
+  // GitHub Pages のサブパスでも動くように相対パスで出力する
+  base: './',
+  plugins: [react(), catalog()],
+  test: {
+    environment: 'jsdom',
+    include: ['tests/**/*.test.{ts,tsx}'],
+  },
+});

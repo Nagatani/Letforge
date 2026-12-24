@@ -1,0 +1,86 @@
+import { Icon, IconButton, useLetforge } from '@letforge/kit/react';
+import { PRESET_NAMES } from '@letforge/kit';
+import { BellIcon, BellOffIcon, MoonIcon, SunIcon } from 'glyphlet/react';
+import { useEffect, type ReactNode } from 'react';
+import { PRESET_LABEL } from './lib/labels';
+import { useRoute } from './lib/useRoute';
+import { BuilderPage } from './pages/BuilderPage';
+import { HomePage } from './pages/HomePage';
+import { SettingsPage } from './pages/SettingsPage';
+import { TasksPage } from './pages/TasksPage';
+import { SoundMeter } from './parts/SoundMeter';
+
+const PAGES: Record<string, { label: string; page: ReactNode }> = {
+  '': { label: '体験', page: <HomePage /> },
+  tasks: { label: 'タスク', page: <TasksPage /> },
+  settings: { label: '設定', page: <SettingsPage /> },
+  builder: { label: 'コマンドビルダー', page: <BuilderPage /> },
+};
+
+export function App() {
+  const route = useRoute();
+  const key = Object.hasOwn(PAGES, route) ? route : '';
+  const { label, page } = PAGES[key]!;
+  const { preset, mode, muted, setPreset, update, toggleMute, play } = useLetforge();
+
+  useEffect(() => {
+    document.title = key ? `${label} — Letforge` : 'Letforge';
+    window.scrollTo(0, 0);
+  }, [key, label]);
+
+  return (
+    <>
+      <header className="header">
+        <a className="brand" href="#/">
+          Letforge
+        </a>
+        <nav className="nav" aria-label="ページ">
+          {Object.entries(PAGES).map(([path, entry]) => (
+            <a key={path} href={`#/${path}`} aria-current={path === key ? 'page' : undefined} onClick={() => play('softTap')}>
+              {entry.label}
+            </a>
+          ))}
+        </nav>
+        <div className="controls">
+          <div className="presets" role="group" aria-label="プリセット">
+            {PRESET_NAMES.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === preset}
+                onClick={() => {
+                  setPreset(name);
+                  play('snap');
+                }}
+              >
+                {PRESET_LABEL[name]}
+              </button>
+            ))}
+          </div>
+          <IconButton
+            label={mode === 'dark' ? 'ライトにする' : 'ダークにする'}
+            icon={<Icon of={mode === 'dark' ? SunIcon : MoonIcon} />}
+            sound={mode === 'dark' ? 'toggleOn' : 'toggleOff'}
+            onClick={() => update({ mode: mode === 'dark' ? 'light' : 'dark' })}
+          />
+          <IconButton
+            label={muted ? '音を鳴らす' : '音を消す'}
+            icon={<Icon of={muted ? BellOffIcon : BellIcon} />}
+            sound="toggleOn"
+            onClick={toggleMute}
+          />
+        </div>
+      </header>
+      <main className="main" key={key}>
+        {page}
+      </main>
+      <footer className="footer">
+        <a href="https://github.com/Nagatani/Letforge">GitHub</a>
+        <a href="https://nagatani.github.io/Trellislet/">Trellislet（UI）</a>
+        <a href="https://nagatani.github.io/Glyphlet/">Glyphlet（アイコン）</a>
+        <a href="https://nagatani.github.io/Plucklet/">Plucklet（効果音）</a>
+      </footer>
+      <SoundMeter />
+    </>
+  );
+}

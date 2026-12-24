@@ -1,0 +1,250 @@
+import { existsSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs, type ParseArgsConfig } from 'node:util';
+import { iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
+import type { ComponentName } from '../../kit/src/core/components.ts';
+import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
+import { COMPONENT_NAMES, componentName, FORMAT_LABEL, FORMATS, pascal, type Format } from './names.ts';
+import { merge, plan, type AddRequest } from './plan.ts';
+import {
+  checkDir,
+  CONFIG_FILE,
+  createProject,
+  DEFAULT_DIR,
+  readProject,
+  UsageError,
+  writeFiles,
+  type Project,
+  type Result,
+} from './project.ts';
+import { componentPath, describe, readSources } from './registry.ts';
+
+const HELP = `letforge — UI・アイコン・効果音を、必要な分だけプロジェクトへコピーする
+
+使い方
+  letforge init                    共通のファイル（tokens.css、テーマの切り替え）を置く
+  letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
+  letforge list [種類]             一覧を表示する。種類: components / icons / sounds
+
+init と add
+  --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
+  --dir <フォルダ>   書き出し先（既定は ${DEFAULT_DIR}）
+  --preset <名前>    ${PRESET_NAMES.join(' | ')}（既定は minimal）
+  --force            編集済みのファイルも上書きする
+  --dry-run          書き込まずに、対象のファイルだけを表示する
+  --cwd <フォルダ>   対象のプロジェクト（既定は今いるフォルダ）
+
+add
+  --with-sound       効果音をコピーし、部品の操作に配線する
+  --with-icons       関連するアイコンをコピーし、部品に組み込む
+  --icons <名前,...> アイコンを名前で追加する。部品を指定せずに使ってもよい
+  --all              すべての部品をコピーする
+
+list
+  --json             JSON で出力する
+`;
+
+const COMMON = {
+  format: { type: 'string' },
+  dir: { type: 'string' },
+  preset: { type: 'string' },
+  force: { type: 'boolean', default: false },
+  'dry-run': { type: 'boolean', default: false },
+  cwd: { type: 'string' },
+} as const;
+
+function parse<const T extends NonNullable<ParseArgsConfig['options']>>(args: string[], options: T) {
+  try {
+    return parseArgs({ args, options, allowPositionals: true });
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
+}
+
+function oneOf<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
+  if (value === undefined || allowed.includes(value as T)) return value as T | undefined;
+  throw new UsageError(`${name} は ${allowed.join(' / ')} のどれかを指定してください: ${value}`);
+}
+
+function checkIcons(names: readonly string[]) {
+  const unknown = names.filter((name) => !iconCatalog.some((icon) => icon.name === name));
+  if (unknown.length > 0) {
+    throw new UsageError(`アイコンが見つかりません: ${unknown.join(', ')}\n一覧: letforge list icons`);
+  }
+}
+
+interface CommonValues {
+  format?: string;
+  dir?: string;
+  preset?: string;
+  cwd?: string;
+}
+
+/** 既存の設定を読むか、なければ指定に沿って新しく用意する。 */
+function openProject(values: CommonValues): { cwd: string; project: Project; isNew: boolean } {
+  const cwd = resolve(values.cwd ?? '.');
+  if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new UsageError(`フォルダがありません: ${cwd}`);
+  const format = oneOf<Format>('--format', values.format, FORMATS);
+  const preset = oneOf<PresetName>('--preset', values.preset, PRESET_NAMES);
+  const dir = values.dir === undefined ? undefined : checkDir(cwd, values.dir);
+  const existing = readProject(cwd);
+  if (!existing) {
+    return { cwd, project: createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal'), isNew: true };
+  }
+  checkIcons(existing.icons);
+  if (format && format !== existing.format) {
+    throw new UsageError(
+      `このプロジェクトは ${existing.format} 形式です（${CONFIG_FILE}）。1 つのプロジェクトで形式は混ぜられません`,
+    );
+  }
+  if (dir && dir !== existing.dir) {
+    throw new UsageError(`書き出し先は ${existing.dir} に決まっています（${CONFIG_FILE}）`);
+  }
+  return { cwd, project: { ...existing, preset: preset ?? existing.preset }, isNew: false };
+}
+
+export interface Output {
+  log(text: string): void;
+  warn(text: string): void;
+}
+
+function report({ log, warn }: Output, project: Project, { created, updated, kept }: Result, dryRun: boolean) {
+  if (dryRun) {
+    for (const name of created) log(`  追加 ${project.dir}/${name}`);
+    for (const name of updated) log(`  更新 ${project.dir}/${name}`);
+  }
+  for (const name of kept) warn(`編集済みのため残しました: ${project.dir}/${name}（上書きするには --force）`);
+  const summary = `追加 ${created.length}、更新 ${updated.length}${kept.length > 0 ? `、維持 ${kept.length}` : ''}`;
+  log(dryRun ? `${summary}（--dry-run のため書き込んでいません）` : `${project.dir} に書き出しました（${summary}）`);
+}
+
+const importPath = (project: Project) => `./${project.dir.replace(/^src\//, '')}`;
+
+function initGuide(project: Project): string {
+  const path = importPath(project);
+  if (project.format === 'wc') return `\nアプリの入口で読み込んでください:\n\n  import '${path}/theme/tokens.css';\n  import '${path}';\n`;
+  return `
+アプリの入口（main.tsx など）で読み込み、全体を囲んでください:
+
+  import '${path}/theme/tokens.css';
+  import { LetforgeProvider } from '${path}';
+
+  <LetforgeProvider initial={{ preset: '${project.preset}' }}>
+    <App />
+  </LetforgeProvider>
+`;
+}
+
+function init(args: string[], output: Output): number {
+  const { values, positionals } = parse(args, COMMON);
+  if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
+  const { cwd, project } = openProject(values);
+  const result = writeFiles(cwd, project, plan(readSources(), project), { force: values.force, dryRun: values['dry-run'] });
+  report(output, project, result, values['dry-run']);
+  if (!values['dry-run']) output.log(initGuide(project));
+  return result.kept.length > 0 ? 1 : 0;
+}
+
+/** `add` の引数を解釈する。コマンドビルダーのテストからも使う。 */
+export function parseAdd(args: string[]) {
+  const { values, positionals } = parse(args, {
+    ...COMMON,
+    'with-sound': { type: 'boolean', default: false },
+    'with-icons': { type: 'boolean', default: false },
+    icons: { type: 'string' },
+    all: { type: 'boolean', default: false },
+  });
+  const unknown = positionals.filter((name) => !componentName(name));
+  if (unknown.length > 0) {
+    throw new UsageError(`部品が見つかりません: ${unknown.join(', ')}\n使える名前: ${COMPONENT_NAMES.join(', ')}`);
+  }
+  const extraIcons = (values.icons ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+  const components = [...new Set(positionals.map((name) => componentName(name)!))];
+  if (!values.all && components.length === 0 && extraIcons.length === 0) {
+    throw new UsageError('部品を指定してください。例: letforge add button modal（すべてなら --all）');
+  }
+  const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons };
+  return { values, request };
+}
+
+function add(args: string[], output: Output): number {
+  const { values, request } = parseAdd(args);
+  const { cwd, project, isNew } = openProject(values);
+  const sources = readSources();
+  const available = (name: ComponentName) => sources.has(componentPath(name, project.format));
+
+  const components = values.all ? COMPONENT_NAMES.filter(available) : request.components;
+  const missing = components.filter((name) => !available(name));
+  if (missing.length > 0) {
+    throw new UsageError(
+      `${FORMAT_LABEL[project.format]} 版がない部品です: ${missing.join(', ')}\n使える名前: ${COMPONENT_NAMES.filter(available).join(', ')}`,
+    );
+  }
+  checkIcons(request.extraIcons);
+
+  const next: Project = { ...project, ...merge(project, { ...request, components }) };
+  const dryRun = values['dry-run'];
+  const result = writeFiles(cwd, next, plan(sources, next), { force: values.force, dryRun });
+  report(output, next, result, dryRun);
+  if (!dryRun) {
+    if (isNew) output.log(initGuide(next));
+    if (next.format !== 'wc' && components.length > 0) {
+      const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'ToastProvider, useToast' : pascal(name)));
+      output.log(`使う場所で読み込めます:\n\n  import { ${names.join(', ')} } from '${importPath(next)}';\n`);
+    }
+  }
+  return result.kept.length > 0 ? 1 : 0;
+}
+
+/** 全角を 2 桁と数えて、右側を空白で埋める。 */
+function pad(text: string, width: number): string {
+  const used = [...text].reduce((sum, char) => sum + (/[\u3000-\u9fff\uff00-\uff60]/.test(char) ? 2 : 1), 0);
+  return text + ' '.repeat(Math.max(1, width - used));
+}
+
+function list(args: string[], { log }: Output): number {
+  const { values, positionals } = parse(args, { json: { type: 'boolean', default: false } });
+  const kinds = ['components', 'icons', 'sounds'] as const;
+  const kind = oneOf('種類', positionals[0], kinds);
+  const catalog = describe(readSources());
+  if (values.json) {
+    log(JSON.stringify(kind ? catalog[kind] : catalog, null, 2));
+    return 0;
+  }
+  if (!kind || kind === 'components') {
+    log(`部品（${catalog.components.length}）\n`);
+    for (const { name, label, formats, sounds, icons } of catalog.components) {
+      log(`  ${pad(name, 18)}${pad(label, 22)}${formats.includes('wc') ? 'React / WC' : 'React'}`);
+      if (sounds.length > 0) log(`  ${' '.repeat(18)}音: ${sounds.join(', ')}`);
+      if (icons.length > 0) log(`  ${' '.repeat(18)}アイコン: ${icons.join(', ')}`);
+    }
+    log('');
+  }
+  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音']] as const) {
+    if (kind && kind !== key) continue;
+    log(`${title}（${catalog[key].length}）\n`);
+    for (const { name, label } of catalog[key]) log(`  ${pad(name, 20)}${label}`);
+    log('');
+  }
+  return 0;
+}
+
+/** CLI の本体。終了コードを返す。 */
+export function run(argv: string[], output: Output): number {
+  const [command, ...args] = argv;
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, list };
+  try {
+    if (!command || command === 'help' || argv.includes('--help') || argv.includes('-h')) {
+      output.log(HELP);
+      return 0;
+    }
+    if (!Object.hasOwn(commands, command)) {
+      throw new UsageError(`コマンドが見つかりません: ${command}\n使えるコマンド: ${Object.keys(commands).join(', ')}`);
+    }
+    return commands[command]!(args, output);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    output.warn(error.message);
+    return 2;
+  }
+}

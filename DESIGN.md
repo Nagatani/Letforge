@@ -1,0 +1,128 @@
+# Letforge 設計書
+
+UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を 1 つの感覚として扱うための統合環境。
+この文書は、3 つのリポジトリの調査結果と、統合側で守る約束をまとめたものです。
+
+## 1. 全体像
+
+```
+packages/plucklet    効果音      git submodule（Nagatani/Plucklet）
+packages/glyphlet    アイコン    git submodule（Nagatani/Glyphlet）
+packages/trellislet  UI          git submodule（Nagatani/Trellislet）
+        ▲ exports で参照（コピーしない）
+packages/kit         @letforge/kit  連携レイヤー
+        ▲
+packages/cli         @letforge/cli  別案件へ必要なファイルだけをコピーする CLI
+apps/hub             @letforge/hub  体験ページ・実用デモ・コマンドビルダー
+scripts/             サブモジュールの状態確認と PR 作成の補助
+```
+
+依存の向きは下から上への一方向だけ。サブモジュールは Letforge の存在を知らない。
+
+## 2. 調査結果
+
+| | Plucklet | Glyphlet | Trellislet |
+| --- | --- | --- | --- |
+| 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
+| 規模 | 31 音 × 4 テーマ | アイコン 108、イラスト 10 | React 25 種、Web Components 15 種 |
+| テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
+| 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
+| 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |
+| パッケージ管理 | npm（`package-lock.json`） | 同左 | 同左 |
+
+### 統合上の課題と対応
+
+| 課題 | 対応 | 場所 |
+| --- | --- | --- |
+| `exports` がなく、パッケージ名で import できない | `exports` と `sideEffects` を追加 | 3 リポジトリ |
+| Toast、DataTable、`<tl-alert>` のアイコンが内蔵のもので固定 | `icon` / `icons` / `icon` スロットを追加 | Trellislet |
+| DataTable のページ移動を外から知れない | `onPageChange` を追加 | Trellislet |
+| Glyphlet にテーマの概念がない | kit の `Icon` が context から `variant` と線幅を渡す | kit |
+
+サブモジュールの変更は、それぞれの `feat/workspace-exports` ブランチにある。既定の表示と既存の使い方は変えていない。
+
+## 3. 依存方針
+
+| パッケージ | `dependencies` | `peerDependencies` |
+| --- | --- | --- |
+| kit | ワークスペース内の 3 つだけ | `react` / `react-dom`（任意。Web Components 版には不要） |
+| cli | なし（Node.js の標準モジュールだけ） | なし |
+| hub | kit と cli、React | — |
+
+ビルドとテストの道具（Vite、TypeScript、Vitest、jsdom）は `devDependencies` に限る。テストで検査する。
+
+## 4. 連携レイヤー（`packages/kit`）
+
+```
+src/core/       DOM にも React にも依存しない部分と、テーマの状態管理
+  presets.ts    プリセットの定義
+  controller.ts 状態を持ち、UI・アイコン・音の 3 つへ配る（React 版と Web Components 版で共用）
+  events.ts     「どの操作で、どの音を鳴らすか」の対応表
+  dispatcher.ts 1 回の操作で鳴る音を 1 つに絞る
+  engine.ts     Plucklet との接点
+src/react/      Provider、フック、音とアイコンを配線した部品
+src/elements/   startLetforge()、<lf-icon>
+```
+
+### プリセット
+
+| | UI | アイコン | 音 |
+| --- | --- | --- | --- |
+| `minimal` | `minimal` | Outline、線幅 1.75 | `modern` |
+| `soft` | `soft` | Duotone、線幅 2 | `organic` |
+| `brutal` | `brutal` | Outline、線幅 2.75 | `retro` |
+
+`ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
+上書きを残したまま変えるときは `update({ preset })` を使う。
+
+### 1 つの操作に 1 つの音
+
+「削除」を押すと、ボタン、モーダルの終了、通知の 3 つが同時に起きる。すべて鳴らすと濁るので、同じタスクの中で
+起きた要求は、もっとも意味の強い 1 つだけを鳴らす。
+
+> 明示的な `play()` ＞ 通知 ＞ 部品に指定した音（`sound`） ＞ 開閉 ＞ 切り替え ＞ 押下
+
+### 音とアイコンの接点は 2 ファイルに限る
+
+`core/engine.ts` と `icon-set.ts` だけが Plucklet と Glyphlet を import する。CLI は音やアイコンが不要なとき、
+この 2 つを空の実装に差し替える。部品側に分岐は要らない。
+
+## 5. CLI（`packages/cli`）
+
+原本を複製して持たず、サブモジュールと kit のファイルをそのまま読む。import 文をたどって必要なファイルだけを集め、
+パッケージ名の import を相対パスに書き換えて出力する。
+
+```
+<dir>/                 既定は src/letforge
+  index.ts             導入済みの部品の入口（生成）
+  theme/tokens.css
+  components/          または react-layer/、web-components/
+  sound-engine/        --with-sound のとき
+  icons/               --with-icons のとき。使うアイコンだけ
+  kit/                 テーマの切り替えと、音・アイコンの配線
+letforge.json          導入済みの内容と、書き出したファイルのハッシュ
+```
+
+- **編集したファイルは上書きしない**。書き出した時点のハッシュと違えば残し、`--force` のときだけ上書きする。
+- **1 フォルダ 1 形式**。React の 2 形式と Web Components は混ぜない。
+- アイコンは 1 個単位で抜き出す。効果音はテーマ間で音量を揃えてあるので、エンジンを丸ごとコピーする。
+- 配布用のビルドは、型を取り除いた JavaScript と原本を 1 つの tarball にまとめる。ハブと同じ場所に置き、
+  npm に公開しなくても `npx <URL>` で使えるようにする。
+
+## 6. 統合ハブ（`apps/hub`）
+
+kit の部品だけで画面を組む。部品の一覧やコマンドは CLI の実装をそのまま使うため、画面と CLI がずれない。
+
+## 7. サブモジュールの運用
+
+- `main` へ直接 push しない。作業ブランチから PR を出す。
+- 統合側が参照するコミットは、必ず元リポジトリへ push 済みのものにする。手順は [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 8. テスト
+
+| 対象 | 手段 |
+| --- | --- |
+| プリセット、上書き、保存、音の絞り込み、部品の配線 | Vitest ＋ jsdom |
+| CLI が書き出したファイル | 一時フォルダへ実際に書き出し、`tsc` と描画・クリックで確認 |
+| コマンドビルダー | 生成した文字列を CLI の引数解析に通して往復を確認 |
+| 全体 | `pnpm check`（型検査、テスト、ビルド） |

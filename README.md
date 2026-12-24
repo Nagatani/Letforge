@@ -1,1 +1,71 @@
 # Letforge
+
+UI、アイコン、効果音が連動するデザインシステム環境です。プリセットを 1 つ選ぶと、画面の見た目・アイコンの描き方・操作音がまとめて切り替わります。
+
+**[統合ハブを開く](https://nagatani.github.io/Letforge/)**
+
+| 役割 | ライブラリ | 内容 |
+| --- | --- | --- |
+| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 25 種、Web Components 15 種 |
+| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種、イラスト 10 種 |
+| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 31 音 × 4 テーマ |
+
+| プリセット | UI | アイコン | 効果音 |
+| --- | --- | --- | --- |
+| `minimal` | 細い罫線、墨色 | Outline | Modern |
+| `soft` | 大きな丸み、青緑 | Duotone | Organic |
+| `brutal` | 角なし、太い枠、朱色 | Outline（太線） | Retro 8-bit |
+
+## 自分のプロジェクトで使う
+
+必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
+
+```sh
+npx https://nagatani.github.io/Letforge/letforge-0.1.0.tgz add button modal toast --with-sound --with-icons
+```
+
+`--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。
+使い方は [CLI の説明](packages/cli/README.md) に、コマンドの組み立ては [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) にあります。
+
+## 音とアイコンの連動
+
+```tsx
+import { Button, LetforgeProvider, Switch, useLetforge, useToast } from './letforge';
+
+<LetforgeProvider initial={{ preset: 'soft' }} storageKey="theme">…</LetforgeProvider>
+
+<Button variant="danger" sound="trash">削除</Button>   {/* 音を変える */}
+<Switch label="通知" sound={false} />                   {/* 無音にする */}
+
+const { setPreset, update, toggleMute, play } = useLetforge();
+setPreset('brutal');                       // UI・アイコン・音をまとめて切り替える
+update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
+```
+
+- 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。
+- 同時に起きた音は、もっとも大事な 1 つだけが鳴ります。
+- ブラウザの制限により、最初のクリックやキー入力までは音が鳴りません。
+
+## このリポジトリを動かす
+
+Node.js 24.15 以上と pnpm が必要です。
+
+```sh
+git clone --recurse-submodules https://github.com/Nagatani/Letforge.git
+cd Letforge
+pnpm install
+pnpm dev
+```
+
+```
+packages/plucklet  packages/glyphlet  packages/trellislet   元のリポジトリ（git submodule）
+packages/kit       3 つを連動させるレイヤー
+packages/cli       別プロジェクトへコピーする CLI
+apps/hub           統合ハブ
+```
+
+設計は [DESIGN.md](DESIGN.md)、開発とサブモジュールへの PR の手順は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
+
+## ライセンス
+
+[MIT](LICENSE)

@@ -1,0 +1,225 @@
+/** 導入したい内容から、書き出すファイルの一覧を求める純粋関数。 */
+import { COMPONENTS, type ComponentName } from '../../kit/src/core/components.ts';
+import { ICON_ROLES } from '../../kit/src/core/icons.ts';
+import type { PresetName } from '../../kit/src/core/presets.ts';
+import { elementName, pascal, type Format } from './names.ts';
+
+export type Sources = ReadonlyMap<string, string>;
+
+/** プロジェクトに導入済みの内容。letforge.json に保存する。 */
+export interface Install {
+  format: Format;
+  preset: PresetName;
+  /** 部品名 → 音やアイコンを配線したものを使うか。 */
+  components: Partial<Record<ComponentName, { wired: boolean }>>;
+  sound: boolean;
+  icons: string[];
+}
+
+export interface AddRequest {
+  components: readonly ComponentName[];
+  sound: boolean;
+  icons: boolean;
+  extraIcons: readonly string[];
+}
+
+/** 導入済みの内容に、追加の依頼を重ねる。すでに配線した部品や音は外さない。 */
+export function merge(install: Install, { components, sound, icons, extraIcons }: AddRequest): Install {
+  const next = { ...install.components };
+  const names = new Set([...install.icons, ...extraIcons]);
+  for (const name of components) {
+    const { events, roles, related } = COMPONENTS[name];
+    const wired = (sound && events.length > 0) || (icons && roles.length > 0);
+    next[name] = { wired: wired || (next[name]?.wired ?? false) };
+    if (icons) for (const icon of [...roles.map((role) => ICON_ROLES[role]), ...related]) names.add(icon);
+  }
+  return { ...install, components: next, sound: install.sound || sound, icons: [...names].sort() };
+}
+
+const IMPORT = /(\bfrom\s+|\bimport\s+)'([^']+)'/g;
+/** 原本側の生成手順の案内。コピー先では意味を持たないので取り除く。 */
+const SOURCE_NOTE = /^(?:\/\/|\/\*).*`npm run \w+`.*\n+/gm;
+
+const CX = { modules: 'trellislet/src/components/lib/cx.ts', layer: 'trellislet/src/react-layer/lib/cx.ts' };
+
+const TARGETS: Array<[prefix: string, target: string]> = [
+  ['trellislet/src/', ''],
+  ['plucklet/src/sound-engine/', 'sound-engine/'],
+  ['glyphlet/src/lib/react/', 'icons/'],
+  ['glyphlet/src/lib/svg/', 'icons/'],
+  ['kit/src/', 'kit/'],
+];
+
+function targetOf(id: string): string {
+  for (const [prefix, target] of TARGETS) if (id.startsWith(prefix)) return target + id.slice(prefix.length);
+  throw new Error(`書き出し先が決まっていません: ${id}`);
+}
+
+function resolvePath(from: string, specifier: string): string {
+  const parts = from.split('/').slice(0, -1);
+  for (const part of specifier.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part !== '.') parts.push(part);
+  }
+  return parts.join('/');
+}
+
+function relativePath(from: string, to: string): string {
+  const a = from.split('/').slice(0, -1);
+  const b = to.split('/');
+  while (a.length > 0 && a[0] === b[0]) {
+    a.shift();
+    b.shift();
+  }
+  return `${a.length > 0 ? '../'.repeat(a.length) : './'}${b.join('/')}`;
+}
+
+/** パッケージ名での import が指す原本。React などの外部パッケージなら `undefined`。 */
+function packageEntry(specifier: string, format: Format): string | undefined {
+  if (specifier === 'plucklet') return 'plucklet/src/sound-engine/index.ts';
+  if (specifier === 'glyphlet/react') return 'glyphlet/src/lib/react/index.ts';
+  if (specifier === 'glyphlet/svg') return 'glyphlet/src/lib/svg/index.ts';
+  const component = specifier.match(/^trellislet\/react\/(\w+)$/)?.[1];
+  if (component) return `trellislet/src/${format === 'react-layer' ? 'react-layer' : 'components'}/${component}.tsx`;
+  return undefined;
+}
+
+function pick(source: string, block: RegExp, names: readonly string[], nameOf: (raw: string) => string): string[] {
+  const blocks = new Map([...source.matchAll(block)].map((match) => [match[1]!, match[0].trimEnd()]));
+  return names.map((name) => {
+    const found = blocks.get(nameOf(name));
+    if (!found) throw new Error(`アイコン ${name} が見つかりません`);
+    return found;
+  });
+}
+
+/** 使うアイコンだけに絞った原本や、不要な機能の空の実装に差し替える。 */
+function overrides(sources: Sources, { format, sound, icons }: Install): Map<string, string> {
+  const read = (id: string) => sources.get(id)!;
+  const result = new Map<string, string>();
+  if (!sound) result.set('kit/src/core/engine.ts', read('kit/src/core/engine.none.ts'));
+
+  if (format === 'wc') {
+    if (icons.length === 0) {
+      result.set('kit/src/elements/draw-icon.ts', read('kit/src/elements/draw-icon.none.ts'));
+      return result;
+    }
+    const blocks = pick(read('glyphlet/src/lib/svg/icons.ts'), /^ {2}'([\w-]+)': \{\n[\s\S]*?\n {2}\},\n/gm, icons, String);
+    result.set(
+      'glyphlet/src/lib/svg/icons.ts',
+      `/** 各アイコンの中身。\`tone\` は Duotone の淡い塗り、\`line\` は線画。 */
+export const iconParts = {
+${blocks.join('\n')}
+} as const;
+
+export type IconName = keyof typeof iconParts;
+`,
+    );
+    result.set(
+      'glyphlet/src/lib/svg/illustrations.ts',
+      `/** イラストは含めていない。必要なら Glyphlet の src/lib/svg/illustrations.ts で置き換える。 */
+export const illustrationParts = {} as const;
+
+export type IllustrationName = keyof typeof illustrationParts;
+`,
+    );
+    return result;
+  }
+
+  const roles = Object.entries(ICON_ROLES).filter(([, icon]) => icons.includes(icon));
+  const imports = [...new Set(roles.map(([, icon]) => `${pascal(icon)}Icon`))].sort();
+  result.set(
+    'kit/src/react/icon-set.ts',
+    roles.length === 0
+      ? read('kit/src/react/icon-set.none.ts')
+      : `/** 部品に自動で入るアイコン。 */
+import { ${imports.join(', ')} } from 'glyphlet/react';
+import type { IconSet } from './Icon';
+
+export const iconSet: IconSet = {
+${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
+};
+`,
+  );
+  const blocks = pick(
+    read('glyphlet/src/lib/react/icons.tsx'),
+    /^export const (\w+)Icon = \/\*#__PURE__\*\/ createIcon\([\s\S]*?\n\);\n/gm,
+    icons,
+    pascal,
+  );
+  result.set('glyphlet/src/lib/react/icons.tsx', `import { createIcon } from './create';\n\n${blocks.join('\n\n')}\n`);
+  result.set(
+    'glyphlet/src/lib/react/index.ts',
+    `export * from './icons';\nexport type { IconProps } from './create';\n`,
+  );
+  return result;
+}
+
+const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
+
+function indexSource({ format, preset, components, icons }: Install): string {
+  const names = Object.keys(components).sort() as ComponentName[];
+  if (format === 'wc') {
+    const elements = [...new Set(names.map(elementName))].map((name) => `import './web-components/${name}';\n`);
+    return `${INDEX_NOTE}import { startLetforge } from './kit/elements/index';
+${elements.join('')}
+export * from './kit/elements/index';
+
+/** 読み込むと、ページ全体の tl-* 要素にテーマ・音・アイコンの連動が付く。 */
+export const letforge = startLetforge({ initial: { preset: '${preset}' } });
+`;
+  }
+  const dir = format === 'react-layer' ? 'react-layer' : 'components';
+  return `${INDEX_NOTE}export { PRESET_NAMES, PRESETS } from './kit/core/presets';
+export { useLetforge, useSound } from './kit/react/context';
+export { Icon, IconLabel } from './kit/react/Icon';
+export { LetforgeProvider } from './kit/react/LetforgeProvider';
+${icons.length > 0 ? "export * from './icons/icons';\n" : ''}${names
+    .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
+    .join('')}`;
+}
+
+/** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */
+export function plan(sources: Sources, install: Install): Map<string, string> {
+  const { format, components, icons } = install;
+  const replaced = overrides(sources, install);
+  const read = (id: string) => replaced.get(id) ?? sources.get(id);
+
+  const entries = ['trellislet/src/theme/tokens.css'];
+  if (format === 'wc') {
+    entries.push('kit/src/elements/index.ts', 'trellislet/src/web-components/tl-base.ts');
+  } else {
+    entries.push('kit/src/react/LetforgeProvider.tsx', 'kit/src/react/Icon.tsx');
+    entries.push(format === 'react-layer' ? CX.layer : CX.modules);
+    if (icons.length > 0) entries.push('glyphlet/src/lib/react/index.ts');
+  }
+  for (const [name, { wired }] of Object.entries(components) as Array<[ComponentName, { wired: boolean }]>) {
+    entries.push(
+      format === 'wc'
+        ? `trellislet/src/web-components/${elementName(name)}.ts`
+        : wired
+          ? `kit/src/react/${pascal(name)}.tsx`
+          : packageEntry(`trellislet/react/${pascal(name)}`, format)!,
+    );
+  }
+
+  const files = new Map<string, string>();
+  const queue = new Set(entries);
+  for (const id of queue) {
+    const source = read(id);
+    if (source === undefined) throw new Error(`原本がありません: ${id}`);
+    const target = targetOf(id);
+    const code = source.replace(IMPORT, (whole, keyword: string, specifier: string) => {
+      const external = !specifier.startsWith('.');
+      const base = external ? packageEntry(specifier, format) : resolvePath(id, specifier);
+      if (!base) return whole;
+      const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((candidate) => read(candidate) !== undefined);
+      if (!found) throw new Error(`${id} が参照する ${specifier} がありません`);
+      queue.add(found);
+      return external ? `${keyword}'${relativePath(target, targetOf(found)).replace(/\.tsx?$/, '')}'` : whole;
+    });
+    files.set(target, code.replace(SOURCE_NOTE, ''));
+  }
+  files.set('index.ts', indexSource(install));
+  return files;
+}

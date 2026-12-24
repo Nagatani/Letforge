@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  # 元リポジトリの main が進んだら、参照を更新する PR を作る
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly

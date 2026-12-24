@@ -1,0 +1,30 @@
+{
+  "name": "@letforge/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "必要な UI・アイコン・効果音だけを別プロジェクトへコピーする、依存なしの CLI",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./command": "./src/command.ts",
+    "./registry": "./src/registry.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/pack.ts"
+  },
+  "devDependencies": {
+    "@letforge/kit": "workspace:*",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

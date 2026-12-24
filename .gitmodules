@@ -1,0 +1,12 @@
+[submodule "packages/plucklet"]
+	path = packages/plucklet
+	url = https://github.com/Nagatani/Plucklet.git
+	branch = main
+[submodule "packages/glyphlet"]
+	path = packages/glyphlet
+	url = https://github.com/Nagatani/Glyphlet.git
+	branch = main
+[submodule "packages/trellislet"]
+	path = packages/trellislet
+	url = https://github.com/Nagatani/Trellislet.git
+	branch = main
