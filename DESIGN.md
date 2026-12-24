@@ -39,7 +39,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | DataTable のページ移動を外から知れない | `onPageChange` を追加 | Trellislet |
 | Glyphlet にテーマの概念がない | kit の `Icon` が context から `variant` と線幅を渡す | kit |
 
-サブモジュールの変更は、それぞれの `feat/workspace-exports` ブランチにある。既定の表示と既存の使い方は変えていない。
+サブモジュール側の変更は、それぞれの `main` に取り込み済み。既定の表示と既存の使い方は変えていない。
 
 ## 3. 依存方針
 
