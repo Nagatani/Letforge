@@ -55,6 +55,15 @@ describe('add', () => {
     expect(existsSync(at(app, 'sound-engine'))).toBe(false);
   });
 
+  it('--with-icons は、関連アイコンのない部品でも、内側のアイコンを切り替えられるようにする', () => {
+    const app = createApp();
+    letforge(app, 'add', 'ledger-table', 'menu', '--with-icons');
+    expect(existsSync(at(app, 'components/icon-sets/retro.tsx'))).toBe(true);
+    expect(existsSync(at(app, 'icons'))).toBe(false);
+    letforge(app, 'add', 'badge');
+    expect(read(app, 'kit/react/ui-icons.ts')).toContain('icon-sets/retro');
+  });
+
   it('あとから足しても、先に入れた部品と配線は残る', () => {
     const app = createApp();
     letforge(app, 'add', 'button', '--with-sound');
