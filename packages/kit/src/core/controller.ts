@@ -1,6 +1,6 @@
 import { createDispatcher } from './dispatcher';
 import { engine as defaultEngine, SOUND_THEMES, type SoundId, type SoundPort, type SoundTheme } from './engine';
-import { EXPLICIT, priorityOf, SOUND_EVENTS, type SoundEvent, type SoundMap, type SoundSetting } from './events';
+import { EXPLICIT, priorityOf, SOUND_EVENTS, SPECIFIED, type SoundEvent, type SoundMap, type SoundSetting } from './events';
 import { PRESETS, type IconStyle, type PresetName, type UiTheme } from './presets';
 
 export type ModeSetting = 'light' | 'dark' | 'system';
@@ -169,7 +169,8 @@ export function createController(options: ControllerOptions = {}): Controller {
       if (setting === false) return;
       const mapped = soundMap[event];
       const sound = setting ?? (mapped === undefined ? SOUND_EVENTS[event] : mapped);
-      if (sound !== null) request(sound, priorityOf(event));
+      const priority = priorityOf(event);
+      if (sound !== null) request(sound, setting ? Math.max(priority, SPECIFIED) : priority);
     },
     connect(element = document.documentElement) {
       target = element;

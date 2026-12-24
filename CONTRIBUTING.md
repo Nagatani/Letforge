@@ -75,8 +75,9 @@ squash でマージすると、作業ブランチのコミットは `main` の�
 
 ```sh
 pnpm submodules:sync --latest
+pnpm install        # サブモジュールの依存が変わっていれば pnpm-lock.yaml に反映される
 pnpm check
-git add packages && git commit -m "サブモジュールを main の最新に更新"
+git add packages pnpm-lock.yaml && git commit -m "サブモジュールを main の最新に更新"
 ```
 
 ## 部品を増やすとき

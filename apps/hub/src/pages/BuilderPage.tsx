@@ -1,0 +1,216 @@
+import { buildAddCommand } from '@letforge/cli/command';
+import { Alert, Button, Checkbox, Icon, RadioGroup, Switch, Tabs, Tag, TextInput, useSound, useToast } from '@letforge/kit/react';
+import type { SoundId } from '@letforge/kit';
+import { CopyIcon, PlayIcon } from 'glyphlet/react';
+import { Fragment, useState } from 'react';
+import { catalog, version } from 'virtual:letforge-catalog';
+import { glyph } from '../lib/glyphs';
+
+type Format = Parameters<typeof buildAddCommand>[1]['format'];
+
+const URL_BASE = 'https://nagatani.github.io/Letforge';
+const RUNNERS = [
+  { value: 'npx', label: 'npx', command: `npx ${URL_BASE}/letforge-${version}.tgz` },
+  { value: 'pnpm', label: 'pnpm', command: `pnpm dlx ${URL_BASE}/letforge-${version}.tgz` },
+  { value: 'local', label: 'このリポジトリ', command: 'pnpm letforge' },
+];
+
+const FORMATS: Array<{ value: Format; label: string; description: string }> = [
+  { value: 'react-modules', label: 'React + CSS Modules', description: 'Vite などの React プロジェクト。迷ったらこれ' },
+  { value: 'react-layer', label: 'React + @layer', description: '自分の CSS で上書きしやすい' },
+  { value: 'wc', label: 'Web Components', description: 'React 以外のプロジェクト' },
+];
+
+const unique = (values: string[]) => [...new Set(values)];
+
+export function BuilderPage() {
+  const [selected, setSelected] = useState<string[]>(['button', 'modal', 'toast']);
+  const [format, setFormat] = useState<Format>('react-modules');
+  const [sound, setSound] = useState(true);
+  const [icons, setIcons] = useState(true);
+  const [extraIcons, setExtraIcons] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [runner, setRunner] = useState('npx');
+  const { play } = useSound();
+  const { toast } = useToast();
+
+  const available = catalog.components.filter(({ formats }) => formats.includes(format));
+  // 形式を変えても選択は覚えておき、その形式にあるものだけをコマンドに入れる
+  const chosen = available.filter(({ name }) => selected.includes(name));
+  const dropped = catalog.components.filter((item) => selected.includes(item.name) && !available.includes(item));
+  const sounds = sound ? unique(chosen.flatMap((item) => item.sounds)) : [];
+  const related = icons ? unique(chosen.flatMap((item) => item.icons)) : [];
+  const ready = chosen.length > 0 || extraIcons.length > 0;
+  const command = buildAddCommand(RUNNERS.find(({ value }) => value === runner)!.command, {
+    components: chosen.map(({ name }) => name),
+    format,
+    sound,
+    icons,
+    extraIcons,
+  });
+
+  const word = query.trim().toLowerCase();
+  const matches = word
+    ? catalog.icons.filter(({ name, label }) => !extraIcons.includes(name) && (name.includes(word) || label.toLowerCase().includes(word))).slice(0, 12)
+    : [];
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      play('copy');
+      toast({ id: 'copy', title: 'コマンドをコピーしました', variant: 'success', sound: false });
+    } catch {
+      toast({ id: 'copy', title: 'コピーできませんでした', description: 'コマンドを選択してコピーしてください。', variant: 'danger' });
+    }
+  };
+
+  return (
+    <>
+      <h1 className="title">コマンドビルダー</h1>
+      <p className="lead">必要なものを選び、できたコマンドを自分のプロジェクトのルートで実行します。</p>
+      <div className="builder">
+        <div className="stack-lg">
+          <RadioGroup
+            label="出力形式"
+            variant="card"
+            value={format}
+            options={FORMATS}
+            onValueChange={(value) => setFormat(value as Format)}
+          />
+
+          <fieldset className="group">
+            <legend>部品</legend>
+            <div className="row">
+              <Button size="sm" variant="ghost" onClick={() => setSelected(available.map(({ name }) => name))}>
+                すべて選ぶ
+              </Button>
+              <Button size="sm" variant="ghost" disabled={chosen.length === 0} onClick={() => setSelected([])}>
+                選択を外す
+              </Button>
+            </div>
+            <div className="picker">
+              {available.map(({ name, label }) => (
+                <Checkbox
+                  key={name}
+                  label={
+                    <>
+                      {label} <code>{name}</code>
+                    </>
+                  }
+                  checked={selected.includes(name)}
+                  onCheckedChange={(checked) => setSelected((prev) => (checked ? [...prev, name] : prev.filter((other) => other !== name)))}
+                />
+              ))}
+            </div>
+            {dropped.length > 0 && (
+              <Alert variant="info" size="sm">
+                この形式にない部品は含めません：{dropped.map(({ label }) => label).join('、')}
+              </Alert>
+            )}
+          </fieldset>
+
+          <fieldset className="group">
+            <legend>音とアイコン</legend>
+            <Switch label="効果音を付ける" description="エンジンをコピーし、部品の操作に配線します" checked={sound} onCheckedChange={setSound} />
+            <Switch label="関連するアイコンを付ける" description="使うアイコンだけをコピーし、部品に組み込みます" checked={icons} onCheckedChange={setIcons} />
+            <TextInput type="search" label="アイコンを追加" placeholder="例：カレンダー、bell" value={query} onValueChange={setQuery} clearable />
+            {word && (
+              <div className="row" aria-label="アイコンの候補" role="group">
+                {matches.map(({ name, label }) => (
+                  <Button
+                    key={name}
+                    size="sm"
+                    variant="outline"
+                    sound="pickup"
+                    leadingIcon={<Icon of={glyph(name)} />}
+                    onClick={() => setExtraIcons((prev) => [...prev, name])}
+                  >
+                    {label}
+                  </Button>
+                ))}
+                {matches.length === 0 && <p className="hint">一致するアイコンはありません</p>}
+              </div>
+            )}
+            {extraIcons.length > 0 && (
+              <div className="row">
+                {extraIcons.map((name) => (
+                  <Tag
+                    key={name}
+                    icon={<Icon of={glyph(name)} />}
+                    removeLabel={`${name} を外す`}
+                    onRemove={() => setExtraIcons((prev) => prev.filter((other) => other !== name))}
+                  >
+                    {name}
+                  </Tag>
+                ))}
+              </div>
+            )}
+          </fieldset>
+        </div>
+
+        <aside className="result" aria-label="できあがったコマンド">
+          <Tabs
+            label="実行方法"
+            variant="pill"
+            size="sm"
+            showPanel={false}
+            value={runner}
+            onValueChange={setRunner}
+            items={RUNNERS.map(({ value, label }) => ({ value, label }))}
+          />
+          <pre className="command" tabIndex={0} aria-label="コマンド">
+            <code>
+              {ready
+                ? command.split(' ').map((part, index) => (
+                    <Fragment key={index}>
+                      {index > 0 && ' '}
+                      <span>{part}</span>
+                    </Fragment>
+                  ))
+                : '部品かアイコンを選んでください'}
+            </code>
+          </pre>
+          <Button fullWidth disabled={!ready} sound={false} leadingIcon={<Icon of={CopyIcon} />} onClick={copy}>
+            コマンドをコピー
+          </Button>
+          {runner === 'local' && (
+            <p className="hint">
+              Letforge のフォルダで実行します。対象は <code>--cwd ../my-app</code> で指定してください。
+            </p>
+          )}
+          <h2>コピーされるもの</h2>
+          <dl className="summary">
+            <dt>部品</dt>
+            <dd>{chosen.length > 0 ? chosen.map(({ label }) => label).join('、') : 'なし'}</dd>
+            <dt>操作音</dt>
+            <dd>
+              {sounds.length > 0 ? (
+                <div className="row">
+                  {sounds.map((name) => (
+                    <Button key={name} size="sm" variant="ghost" sound={name as SoundId} leadingIcon={<Icon of={PlayIcon} />}>
+                      {catalog.sounds.find((item) => item.name === name)?.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                'なし'
+              )}
+            </dd>
+            <dt>アイコン</dt>
+            <dd>
+              {related.length + extraIcons.length > 0 ? (
+                <div className="glyphs">
+                  {unique([...related, ...extraIcons]).map((name) => (
+                    <Icon key={name} of={glyph(name)} size={22} title={name} />
+                  ))}
+                </div>
+              ) : (
+                'なし'
+              )}
+            </dd>
+          </dl>
+        </aside>
+      </div>
+    </>
+  );
+}

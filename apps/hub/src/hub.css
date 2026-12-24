@@ -1,0 +1,552 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  /* Glyphlet のイラストの差し色を、UI のアクセントに合わせる */
+  --accent: var(--tl-accent);
+  --on-accent: var(--tl-on-accent);
+}
+
+body {
+  margin: 0;
+  background: var(--tl-bg);
+  color: var(--tl-text);
+  font-family: var(--tl-font);
+  font-size: var(--tl-text-md);
+  line-height: 1.7;
+}
+
+h1,
+h2,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+h2 {
+  font-size: var(--tl-text-xl);
+  font-weight: var(--tl-weight-bold);
+  line-height: 1.4;
+}
+
+code {
+  font-family: var(--tl-font-mono);
+  font-size: 0.92em;
+}
+
+a {
+  color: inherit;
+}
+
+:where(a, button, pre):focus-visible {
+  outline: var(--tl-focus-width) solid var(--tl-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 枠組み ---------- */
+.header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tl-space-2) var(--tl-space-5);
+  padding: var(--tl-space-3) var(--tl-space-5);
+  border-bottom: var(--tl-border-width) solid var(--tl-border);
+  background: var(--tl-surface);
+}
+
+.brand {
+  font-size: var(--tl-text-lg);
+  font-weight: var(--tl-weight-bold);
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  gap: var(--tl-space-1);
+}
+
+.nav a {
+  padding: var(--tl-space-1) var(--tl-space-3);
+  border-radius: var(--tl-radius-md);
+  color: var(--tl-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav a:hover {
+  color: var(--tl-text);
+}
+
+.nav a[aria-current] {
+  background: var(--tl-accent-soft);
+  color: var(--tl-accent-text);
+  font-weight: var(--tl-weight-medium);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--tl-space-1);
+}
+
+.presets {
+  display: flex;
+  margin-right: var(--tl-space-2);
+  overflow: hidden;
+  border: var(--tl-border-width) solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-md);
+}
+
+.presets button {
+  height: var(--tl-control-sm);
+  padding: 0 var(--tl-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--tl-text);
+  font: inherit;
+  font-size: var(--tl-text-sm);
+  cursor: pointer;
+}
+
+.presets button:focus-visible {
+  outline-offset: -3px;
+}
+
+.presets button:hover {
+  background: var(--tl-surface-sunken);
+}
+
+.presets button[aria-pressed='true'] {
+  background: var(--tl-accent);
+  color: var(--tl-on-accent);
+  font-weight: var(--tl-weight-medium);
+}
+
+.main {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--tl-space-6) var(--tl-space-5);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tl-space-2) var(--tl-space-5);
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--tl-space-5) var(--tl-space-5) var(--tl-space-6);
+  color: var(--tl-text-muted);
+  font-size: var(--tl-text-sm);
+}
+
+.title {
+  font-size: var(--tl-text-2xl);
+  font-weight: var(--tl-weight-bold);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: var(--tl-space-2) 0 var(--tl-space-5);
+  color: var(--tl-text-muted);
+  font-size: var(--tl-text-lg);
+}
+
+.hint {
+  color: var(--tl-text-muted);
+  font-size: var(--tl-text-sm);
+}
+
+.section {
+  display: grid;
+  gap: var(--tl-space-3);
+  margin-top: 3rem;
+}
+
+.narrow {
+  display: grid;
+  gap: var(--tl-space-5);
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tl-space-2);
+}
+
+.stack {
+  display: grid;
+  gap: var(--tl-space-4);
+}
+
+.stack-lg {
+  display: grid;
+  gap: var(--tl-space-5);
+  min-width: 0;
+}
+
+/* ---------- プリセット ---------- */
+.preset-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--tl-space-4);
+}
+
+.preset-card {
+  display: grid;
+  gap: var(--tl-space-1);
+  justify-items: start;
+  padding: var(--tl-space-5);
+  border: var(--tl-border-width) solid var(--tl-border);
+  border-radius: var(--tl-radius-lg);
+  background: var(--tl-surface);
+  box-shadow: var(--tl-shadow-sm);
+  color: var(--tl-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.preset-card:hover {
+  box-shadow: var(--tl-shadow-md);
+}
+
+.preset-card[aria-pressed='true'] {
+  outline: 3px solid var(--tl-accent);
+  outline-offset: 2px;
+}
+
+.preset-card:focus-visible {
+  outline: 3px solid var(--tl-focus);
+  outline-offset: 2px;
+}
+
+.preset-icons {
+  display: flex;
+  gap: var(--tl-space-3);
+  margin-bottom: var(--tl-space-3);
+  color: var(--tl-accent-text);
+}
+
+.preset-name {
+  font-size: var(--tl-text-xl);
+  font-weight: var(--tl-weight-bold);
+}
+
+.preset-note {
+  color: var(--tl-text-muted);
+}
+
+.preset-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: var(--tl-space-3);
+  padding: 0.15em 0.75em;
+  border: var(--tl-border-width) solid var(--tl-border-filled);
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-accent-soft);
+  color: var(--tl-accent-text);
+  font-size: var(--tl-text-sm);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: var(--tl-space-5);
+}
+
+.board > * > :last-child {
+  display: grid;
+  gap: var(--tl-space-4);
+  align-content: start;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--tl-space-4) var(--tl-space-5);
+  align-items: end;
+}
+
+.form-wide {
+  grid-column: 1 / -1;
+}
+
+/* ---------- 音の表示 ---------- */
+.meter {
+  position: fixed;
+  z-index: 10;
+  bottom: var(--tl-space-4);
+  left: var(--tl-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--tl-space-2);
+  padding: var(--tl-space-1) var(--tl-space-3);
+  border: var(--tl-border-width) solid var(--tl-border);
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-surface-raised);
+  box-shadow: var(--tl-shadow-sm);
+  font-size: var(--tl-text-sm);
+  pointer-events: none;
+  /* 鳴ったときだけ現れ、内容を隠し続けない */
+  animation: meter-fade 2.5s linear forwards;
+}
+
+@keyframes meter-fade {
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.meter-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 1em;
+}
+
+.meter-bars i {
+  width: 3px;
+  height: 100%;
+  background: var(--tl-accent);
+  transform: scaleY(0.2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter-bars i {
+    animation: meter max(0.35s, var(--length)) ease-out;
+  }
+  .meter-bars i:nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .meter-bars i:nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .meter-bars i:nth-child(4) {
+    animation-delay: 20ms;
+  }
+  .meter-bars i:nth-child(5) {
+    animation-delay: 50ms;
+  }
+}
+
+@keyframes meter {
+  15% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(0.5);
+  }
+  60% {
+    transform: scaleY(0.75);
+  }
+}
+
+/* ---------- タスク ---------- */
+.task-form {
+  display: grid;
+  grid-template-columns: 1fr 10rem auto;
+  gap: var(--tl-space-2);
+  align-items: start;
+}
+
+.task-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tl-space-3);
+}
+
+.task-tools > :last-child {
+  flex: 0 1 14rem;
+}
+
+.tasks {
+  border: var(--tl-border-width) solid var(--tl-border);
+  border-radius: var(--tl-radius-lg);
+  background: var(--tl-surface);
+  box-shadow: var(--tl-shadow-sm);
+  list-style: none;
+}
+
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: var(--tl-space-3);
+  padding: var(--tl-space-3) var(--tl-space-4);
+}
+
+.tasks li + li {
+  border-top: var(--tl-border-width) solid var(--tl-border);
+}
+
+.tasks li > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasks li[data-done] label {
+  color: var(--tl-text-muted);
+  text-decoration: line-through;
+}
+
+.empty {
+  display: grid;
+  gap: var(--tl-space-3);
+  justify-items: center;
+  padding: var(--tl-space-6) 0;
+  color: var(--tl-text-muted);
+}
+
+.empty svg {
+  color: var(--tl-text);
+}
+
+/* ---------- ビルダー ---------- */
+.builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+  gap: var(--tl-space-6);
+  align-items: start;
+}
+
+.group {
+  display: grid;
+  gap: var(--tl-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: var(--tl-space-2);
+  padding: 0;
+  font-weight: var(--tl-weight-medium);
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--tl-space-2) var(--tl-space-4);
+}
+
+.picker code {
+  color: var(--tl-text-muted);
+}
+
+.result {
+  position: sticky;
+  top: 5rem;
+  display: grid;
+  gap: var(--tl-space-3);
+  padding: var(--tl-space-5);
+  border: var(--tl-border-width) solid var(--tl-border);
+  border-radius: var(--tl-radius-lg);
+  background: var(--tl-surface);
+  box-shadow: var(--tl-shadow-md);
+}
+
+.result h2 {
+  margin-top: var(--tl-space-3);
+  font-size: var(--tl-text-lg);
+}
+
+.command {
+  margin: 0;
+  padding: var(--tl-space-4);
+  border-radius: var(--tl-radius-md);
+  background: var(--tl-inverse);
+  color: var(--tl-on-inverse);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 「--format」などの途中で折り返さない */
+.command span {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.summary {
+  display: grid;
+  gap: var(--tl-space-1);
+}
+
+.summary dt {
+  color: var(--tl-text-muted);
+  font-size: var(--tl-text-sm);
+}
+
+.summary dd {
+  margin-bottom: var(--tl-space-2);
+}
+
+.glyphs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tl-space-3);
+}
+
+@media (max-width: 60rem) {
+  .builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .result {
+    position: static;
+  }
+}
+
+@media (max-width: 45rem) {
+  .header {
+    position: static;
+    padding: var(--tl-space-3) var(--tl-space-4);
+  }
+  .nav {
+    order: 3;
+    flex-basis: 100%;
+    overflow-x: auto;
+  }
+  .controls {
+    margin-left: auto;
+  }
+  .main {
+    padding: var(--tl-space-5) var(--tl-space-4);
+  }
+  .task-form {
+    grid-template-columns: 1fr auto;
+  }
+  .task-form > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 26rem) {
+  .brand {
+    flex-basis: 100%;
+  }
+  .controls {
+    margin-left: 0;
+  }
+}

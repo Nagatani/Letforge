@@ -44,6 +44,9 @@ export type SoundSetting = SoundId | false;
 const STRONG = 3;
 const PRIORITY: Record<string, number> = { press: 0, modal: 2, drawer: 2, alert: 2, item: STRONG, toast: STRONG };
 
+/** 部品の `sound` で指定された音の強さ。開閉などの付随する音には勝ち、結果の通知には譲る。 */
+export const SPECIFIED = STRONG - 0.5;
+
 /** `play()` で明示された音の強さ。どの操作の音よりも優先する。 */
 export const EXPLICIT = STRONG + 1;
 

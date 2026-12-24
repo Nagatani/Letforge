@@ -96,6 +96,9 @@ describe('音の絞り込み', () => {
     controller.emit('toast.success');
     controller.emit('modal.close');
     expect(heard()).toEqual(['success']);
+    controller.emit('press.primary', 'copy'); // 部品に指定した音は、付随する開閉の音に勝つ
+    controller.emit('modal.close');
+    expect(heard()).toEqual(['copy']);
     controller.play('undo');
     controller.emit('toast.danger');
     expect(heard()).toEqual(['undo']);
