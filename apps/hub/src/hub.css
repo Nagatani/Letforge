@@ -559,7 +559,7 @@ a {
 .icon-samples {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--tl-space-3);
+  gap: var(--tl-space-2);
   color: var(--tl-accent-text);
 }
 
