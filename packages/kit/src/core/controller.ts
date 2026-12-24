@@ -1,7 +1,7 @@
 import { createDispatcher } from './dispatcher';
 import { engine as defaultEngine, SOUND_THEMES, type SoundId, type SoundPort, type SoundTheme } from './engine';
 import { EXPLICIT, priorityOf, SOUND_EVENTS, SPECIFIED, type SoundEvent, type SoundMap, type SoundSetting } from './events';
-import { PRESETS, type IconStyle, type PresetName, type UiTheme } from './presets';
+import { ICON_VARIANTS, PRESETS, VARIANT_STROKE, type IconStyle, type IconVariant, type PresetName, type UiTheme } from './presets';
 
 export type ModeSetting = 'light' | 'dark' | 'system';
 
@@ -82,11 +82,16 @@ export function sanitizeSettings(input: unknown): Partial<LetforgeSettings> {
   if (isObject(input.icon)) {
     const { variant, strokeWidth } = input.icon;
     const icon: Partial<IconStyle> = {};
-    if (variant === 'outline' || variant === 'duotone') icon.variant = variant;
+    if ((ICON_VARIANTS as readonly unknown[]).includes(variant)) icon.variant = variant as IconVariant;
     if (isWithin(strokeWidth, 0.5, 4)) icon.strokeWidth = strokeWidth;
     if (Object.keys(icon).length > 0) result.icon = icon;
   }
   return result;
+}
+
+function resolveIcon(base: IconStyle, { variant = base.variant, strokeWidth }: Partial<IconStyle> = {}): IconStyle {
+  const standard = variant === base.variant ? undefined : VARIANT_STROKE[variant];
+  return { variant, strokeWidth: strokeWidth ?? standard ?? base.strokeWidth };
 }
 
 function resolve(settings: LetforgeSettings, systemDark: boolean): LetforgeTheme {
@@ -95,7 +100,7 @@ function resolve(settings: LetforgeSettings, systemDark: boolean): LetforgeTheme
     preset: settings.preset,
     mode: settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : settings.mode,
     ui: settings.ui ?? preset.ui,
-    icon: { ...preset.icon, ...settings.icon },
+    icon: resolveIcon(preset.icon, settings.icon),
     sound: settings.sound ?? preset.sound,
     muted: settings.muted,
     volume: settings.volume,

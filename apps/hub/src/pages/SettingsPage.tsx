@@ -12,7 +12,7 @@ import {
   useSound,
   useToast,
 } from '@letforge/kit/react';
-import { BellIcon, SaveIcon, SlidersIcon, TrashIcon, UserIcon } from 'glyphlet/react';
+import { BellIcon, SaveIcon, SlidersIcon, TrashIcon, UserIcon } from 'glyphlet/react/switchable';
 import { useState, type SubmitEvent } from 'react';
 import { useStored } from '../lib/useStored';
 import { PresetCards } from '../parts/PresetCards';

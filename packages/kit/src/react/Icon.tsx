@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react';
 import type { IconRole } from '../core/icons';
+import type { IconVariant } from '../core/presets';
 import { useLetforgeSnapshot } from './context';
 
 type SvgProps = Omit<SVGProps<SVGSVGElement>, 'ref' | 'children' | 'viewBox' | 'color' | 'strokeWidth'>;
@@ -9,12 +10,13 @@ export interface IconStyleProps extends SvgProps {
   size?: number | string;
   strokeWidth?: number | string;
   color?: string;
-  variant?: 'outline' | 'duotone';
+  variant?: IconVariant;
   /** 読み上げ用の名前。省略すると装飾扱いになる。 */
   title?: string;
 }
 
-export type IconComponent = ComponentType<IconStyleProps>;
+/** `glyphlet/react/switchable` のアイコンは 6 種の描き方すべて、`glyphlet/react` のものは線画と Duotone に対応する。 */
+export type IconComponent = ComponentType<Omit<IconStyleProps, 'variant'> & { variant?: 'outline' | 'duotone' }>;
 export type IconSet = Partial<Record<IconRole, IconComponent>>;
 
 export interface IconProps extends IconStyleProps {
@@ -23,8 +25,10 @@ export interface IconProps extends IconStyleProps {
 }
 
 /** Glyphlet のアイコンを、現在のテーマの描き方で表示する。大きさは文字に合わせる。 */
-export function Icon({ of: Glyph, size = '1.15em', ...rest }: IconProps) {
+export function Icon({ of, size = '1.15em', ...rest }: IconProps) {
   const { variant, strokeWidth } = useLetforgeSnapshot().theme.icon;
+  // 対応していない描き方を渡されたアイコンは、線画で表示される
+  const Glyph = of as ComponentType<IconStyleProps>;
   return <Glyph variant={variant} strokeWidth={strokeWidth} size={size} {...rest} />;
 }
 

@@ -1,7 +1,7 @@
-import { PRESETS, PRESET_NAMES, SOUND_THEMES, type ModeSetting, type SoundTheme, type UiTheme } from '@letforge/kit';
+import { ICON_VARIANTS, PRESETS, PRESET_NAMES, SOUND_THEMES, type ModeSetting, type SoundTheme, type UiTheme } from '@letforge/kit';
 import { Button, Icon, Select, Slider, Switch, useLetforge } from '@letforge/kit/react';
-import { UndoIcon } from 'glyphlet/react';
-import { PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
+import { UndoIcon } from 'glyphlet/react/switchable';
+import { ICON_LABEL, PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
 
 const MODES: Array<{ value: ModeSetting; label: string }> = [
   { value: 'system', label: 'OS の設定に合わせる' },
@@ -31,17 +31,15 @@ export function ThemeControls() {
       <Select
         label="アイコン"
         value={icon.variant}
-        options={[
-          { value: 'outline', label: 'Outline' },
-          { value: 'duotone', label: 'Duotone' },
-        ]}
-        onValueChange={(value) => update({ icon: { ...settings.icon, variant: value as typeof icon.variant } })}
+        options={ICON_VARIANTS.map((name) => ({ value: name, label: ICON_LABEL[name] }))}
+        onValueChange={(value) => update({ icon: { variant: value as typeof icon.variant } })}
       />
       <Slider
         label="アイコンの線幅"
         min={1}
         max={3}
         step={0.25}
+        disabled={icon.variant === 'retro'}
         value={icon.strokeWidth}
         onValueChange={(strokeWidth) => update({ icon: { ...settings.icon, strokeWidth } })}
       />
@@ -68,7 +66,7 @@ export function ThemeControls() {
         {PRESET_LABEL[preset]} の組み合わせに戻す
       </Button>
       <p className="hint form-wide">
-        {PRESET_LABEL[preset]} の既定：{PRESET_LABEL[base.ui]}、{base.icon.variant === 'duotone' ? 'Duotone' : 'Outline'}（線幅{' '}
+        {PRESET_LABEL[preset]} の既定：{PRESET_LABEL[base.ui]}、{ICON_LABEL[base.icon.variant]}（線幅{' '}
         {base.icon.strokeWidth}）、{SOUND_LABEL[base.sound]}
       </p>
     </div>

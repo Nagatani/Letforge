@@ -77,12 +77,18 @@ function relativePath(from: string, to: string): string {
 /** パッケージ名での import が指す原本。React などの外部パッケージなら `undefined`。 */
 function packageEntry(specifier: string, format: Format): string | undefined {
   if (specifier === 'plucklet') return 'plucklet/src/sound-engine/index.ts';
-  if (specifier === 'glyphlet/react') return 'glyphlet/src/lib/react/index.ts';
+  if (specifier === 'glyphlet/react/switchable') return 'glyphlet/src/lib/react/switchable.tsx';
   if (specifier === 'glyphlet/svg') return 'glyphlet/src/lib/svg/index.ts';
-  const component = specifier.match(/^trellislet\/react\/(\w+)$/)?.[1];
+  if (specifier === 'glyphlet/svg/sets') return 'glyphlet/src/lib/svg/sets/index.ts';
+  const element = specifier.match(/^trellislet\/web-components\/([\w/-]+)$/)?.[1];
+  if (element) return `trellislet/src/web-components/${element}.ts`;
+  const component = specifier.match(/^trellislet\/react\/([\w/-]+)$/)?.[1];
   if (component) return `trellislet/src/${format === 'react-layer' ? 'react-layer' : 'components'}/${component}.tsx`;
   return undefined;
 }
+
+/** アイコンの描き方ごとの原本。線画と Duotone は icons.* に含まれる。 */
+const ICON_SETS = ['modern', 'organic', 'retro', 'cyberpunk'] as const;
 
 function pick(source: string, block: RegExp, names: readonly string[], nameOf: (raw: string) => string): string[] {
   const blocks = new Map([...source.matchAll(block)].map((match) => [match[1]!, match[0].trimEnd()]));
@@ -101,6 +107,7 @@ function overrides(sources: Sources, { format, sound, icons }: Install): Map<str
 
   if (format === 'wc') {
     if (icons.length === 0) {
+      result.set('kit/src/elements/ui-icons.ts', read('kit/src/elements/ui-icons.none.ts'));
       result.set('kit/src/elements/draw-icon.ts', read('kit/src/elements/draw-icon.none.ts'));
       return result;
     }
@@ -115,6 +122,11 @@ ${blocks.join('\n')}
 export type IconName = keyof typeof iconParts;
 `,
     );
+    for (const set of ICON_SETS) {
+      const id = `glyphlet/src/lib/svg/sets/${set}.ts`;
+      const entries = pick(read(id), /^ {2}'([\w-]+)':\n {4}'.*',\n/gm, icons, String);
+      result.set(id, `export const ${set}Icons = {\n${entries.join('\n')}\n} as const;\n`);
+    }
     result.set(
       'glyphlet/src/lib/svg/illustrations.ts',
       `/** イラストは含めていない。必要なら Glyphlet の src/lib/svg/illustrations.ts で置き換える。 */
@@ -126,6 +138,7 @@ export type IllustrationName = keyof typeof illustrationParts;
     return result;
   }
 
+  if (icons.length === 0) result.set('kit/src/react/ui-icons.ts', read('kit/src/react/ui-icons.none.ts'));
   const roles = Object.entries(ICON_ROLES).filter(([, icon]) => icons.includes(icon));
   const imports = [...new Set(roles.map(([, icon]) => `${pascal(icon)}Icon`))].sort();
   result.set(
@@ -133,7 +146,7 @@ export type IllustrationName = keyof typeof illustrationParts;
     roles.length === 0
       ? read('kit/src/react/icon-set.none.ts')
       : `/** 部品に自動で入るアイコン。 */
-import { ${imports.join(', ')} } from 'glyphlet/react';
+import { ${imports.join(', ')} } from 'glyphlet/react/switchable';
 import type { IconSet } from './Icon';
 
 export const iconSet: IconSet = {
@@ -148,9 +161,16 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
     pascal,
   );
   result.set('glyphlet/src/lib/react/icons.tsx', `import { createIcon } from './create';\n\n${blocks.join('\n\n')}\n`);
+  for (const set of ICON_SETS) {
+    const id = `glyphlet/src/lib/react/sets/${set}.tsx`;
+    const entries = pick(read(id), /^export const (\w+)Icon = \/\*#__PURE__\*\/ createSetIcon\([\s\S]*?\n\);\n/gm, icons, pascal);
+    result.set(id, `import { createSetIcon } from './create';\n\n${entries.join('\n\n')}\n`);
+  }
+  const switchable = read('glyphlet/src/lib/react/switchable.tsx');
+  const entries = pick(switchable, /^export const (\w+)Icon = \/\*#__PURE__\*\/ createSwitchableIcon\([\s\S]*?\n\}\);\n/gm, icons, pascal);
   result.set(
-    'glyphlet/src/lib/react/index.ts',
-    `export * from './icons';\nexport type { IconProps } from './create';\n`,
+    'glyphlet/src/lib/react/switchable.tsx',
+    `${[...switchable.matchAll(/^import .*\n/gm)].join('')}\n${entries.join('\n\n')}\n`,
   );
   return result;
 }
@@ -174,7 +194,7 @@ export const letforge = startLetforge({ initial: { preset: '${preset}' } });
 export { useLetforge, useSound } from './kit/react/context';
 export { Icon, IconLabel } from './kit/react/Icon';
 export { LetforgeProvider } from './kit/react/LetforgeProvider';
-${icons.length > 0 ? "export * from './icons/icons';\n" : ''}${names
+${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${names
     .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
     .join('')}`;
 }
@@ -191,7 +211,7 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
   } else {
     entries.push('kit/src/react/LetforgeProvider.tsx', 'kit/src/react/Icon.tsx');
     entries.push(format === 'react-layer' ? CX.layer : CX.modules);
-    if (icons.length > 0) entries.push('glyphlet/src/lib/react/index.ts');
+    if (icons.length > 0) entries.push('glyphlet/src/lib/react/switchable.tsx');
   }
   for (const [name, { wired }] of Object.entries(components) as Array<[ComponentName, { wired: boolean }]>) {
     entries.push(

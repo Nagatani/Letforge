@@ -1,7 +1,7 @@
 import { buildAddCommand } from '@letforge/cli/command';
 import { Alert, Button, Checkbox, Icon, RadioGroup, Switch, Tabs, Tag, TextInput, useSound, useToast } from '@letforge/kit/react';
 import type { SoundId } from '@letforge/kit';
-import { CopyIcon, PlayIcon } from 'glyphlet/react';
+import { CopyIcon, PlayIcon } from 'glyphlet/react/switchable';
 import { Fragment, useState } from 'react';
 import { catalog, version } from 'virtual:letforge-catalog';
 import { glyph } from '../lib/glyphs';

@@ -18,6 +18,15 @@ describe('テーマの連動', () => {
     disconnect();
   });
 
+  it('描き方だけを変えると、そのセットの標準の線幅になる', () => {
+    const controller = createController({ engine: null, initial: { preset: 'brutal' } });
+    controller.update({ icon: { variant: 'modern' } });
+    expect(controller.getSnapshot().theme.icon).toEqual({ variant: 'modern', strokeWidth: 1.5 });
+    controller.update({ icon: { variant: 'modern', strokeWidth: 2 } });
+    expect(controller.getSnapshot().theme.icon.strokeWidth).toBe(2);
+    expect(sanitizeSettings({ icon: { variant: 'retro' }, ui: 'formal' })).toEqual({ ui: 'formal', icon: { variant: 'retro' } });
+  });
+
   it('個別の上書きは update で残り、setPreset で消える', () => {
     const { engine, state } = fakeEngine();
     const controller = createController({ engine });

@@ -1,9 +1,10 @@
-import { Icon, IconButton, useLetforge } from '@letforge/kit/react';
-import { PRESET_NAMES } from '@letforge/kit';
-import { BellIcon, BellOffIcon, MoonIcon, SunIcon } from 'glyphlet/react';
+import { Icon, IconButton, Select, useLetforge } from '@letforge/kit/react';
+import { PRESET_NAMES, type PresetName } from '@letforge/kit';
+import { BellIcon, BellOffIcon, MoonIcon, SunIcon } from 'glyphlet/react/switchable';
 import { useEffect, type ReactNode } from 'react';
 import { PRESET_LABEL } from './lib/labels';
 import { useRoute } from './lib/useRoute';
+import { ApplicationPage } from './pages/ApplicationPage';
 import { BuilderPage } from './pages/BuilderPage';
 import { HomePage } from './pages/HomePage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -13,6 +14,7 @@ import { SoundMeter } from './parts/SoundMeter';
 const PAGES: Record<string, { label: string; page: ReactNode }> = {
   '': { label: '体験', page: <HomePage /> },
   tasks: { label: 'タスク', page: <TasksPage /> },
+  application: { label: '稟議書', page: <ApplicationPage /> },
   settings: { label: '設定', page: <SettingsPage /> },
   builder: { label: 'コマンドビルダー', page: <BuilderPage /> },
 };
@@ -42,20 +44,15 @@ export function App() {
           ))}
         </nav>
         <div className="controls">
-          <div className="presets" role="group" aria-label="プリセット">
-            {PRESET_NAMES.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={name === preset}
-                onClick={() => {
-                  setPreset(name);
-                  play('snap');
-                }}
-              >
-                {PRESET_LABEL[name]}
-              </button>
-            ))}
+          <div className="presets">
+            <Select
+              aria-label="プリセット"
+              size="sm"
+              sound="snap"
+              value={preset}
+              options={PRESET_NAMES.map((name) => ({ value: name, label: PRESET_LABEL[name] }))}
+              onValueChange={(name) => setPreset(name as PresetName)}
+            />
           </div>
           <IconButton
             label={mode === 'dark' ? 'ライトにする' : 'ダークにする'}

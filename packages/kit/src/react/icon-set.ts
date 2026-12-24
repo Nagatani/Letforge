@@ -15,7 +15,7 @@ import {
   PhoneIcon,
   SearchIcon,
   XCircleIcon,
-} from 'glyphlet/react';
+} from 'glyphlet/react/switchable';
 import type { IconSet } from './Icon';
 
 export const iconSet: IconSet = {

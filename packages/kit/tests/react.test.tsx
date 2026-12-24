@@ -6,21 +6,26 @@ import { ICON_ROLES } from '../src/core';
 import {
   Accordion,
   Alert,
+  Banner,
   Button,
   Checkbox,
   DataTable,
   Icon,
   IconButton,
   LetforgeProvider,
+  Menu,
   Modal,
   Pagination,
   RadioGroup,
+  SegmentedControl,
   Slider,
   Switch,
   Tabs,
   Tag,
+  TagInput,
   TextInput,
   ToastProvider,
+  TreeView,
   useToast,
   type ToastOptions,
 } from '../src/react';
@@ -216,5 +221,41 @@ describe('Provider', () => {
       </LetforgeProvider>,
     );
     expect(html).toContain('data-layer="tone"');
+  });
+});
+
+describe('追加した部品', () => {
+  it('開閉・選択・取り消しで、対応する音が 1 つずつ鳴る', () => {
+    const { heard } = renderKit(
+      <>
+        <Menu label="操作" items={[{ id: 'copy', label: '複製' }]} />
+        <SegmentedControl label="期間" options={[{ value: 'm', label: '月次' }, { value: 'y', label: '年次' }]} />
+        <TagInput aria-label="宛先" defaultValue={['総務部']} />
+        <TreeView label="文書" nodes={[{ id: 'a', label: '規程', children: [{ id: 'b', label: '就業規則' }] }]} />
+        <Banner onClose={() => {}}>点検のお知らせ</Banner>
+      </>,
+    );
+    click(byText('button', '操作'));
+    expect(heard()).toEqual(['popupOpen']);
+    click($('[role="menuitem"]'));
+    expect(heard()).toEqual(['softTap']);
+    click($('input[value="y"]'));
+    expect(heard()).toEqual(['checkboxOn']);
+    click($('[aria-label*="総務部"]'));
+    expect(heard()).toEqual(['trash']);
+    click($('[role="treeitem"] svg').parentElement!);
+    expect(heard()).toEqual(['popupOpen']);
+    click($('[aria-label="閉じる"]'));
+    expect(heard()).toEqual(['popupClose']);
+  });
+
+  it('部品が内側で使うアイコンも、描き方に合わせて変わる', () => {
+    const fill = () => $('input').parentElement!.querySelector('svg')!.getAttribute('fill');
+    const { ref } = renderKit(<Checkbox aria-label="同意" defaultChecked />);
+    expect(fill()).toBe('none');
+    act(() => ref.api.update({ icon: { variant: 'retro' } }));
+    expect(fill()).toBe('currentColor');
+    act(() => ref.api.setPreset('formal'));
+    expect(fill()).toBe('none');
   });
 });
