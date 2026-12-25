@@ -11,18 +11,7 @@
 }
 
 body {
-  margin: 0;
-  background: var(--tl-bg);
-  color: var(--tl-text);
-  font-family: var(--tl-font);
   font-size: var(--tl-text-md);
-  line-height: 1.7;
-}
-
-h1,
-h2,
-h3 {
-  font-family: var(--tl-font-heading);
 }
 
 h1,
@@ -37,13 +26,6 @@ dd {
 
 h2 {
   font-size: var(--tl-text-xl);
-  font-weight: var(--tl-weight-bold);
-  line-height: 1.4;
-}
-
-code {
-  font-family: var(--tl-font-mono);
-  font-size: 0.92em;
 }
 
 a {

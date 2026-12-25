@@ -1,4 +1,6 @@
 export {
+  TEXT_SIZES,
+  type TextSize,
   createController,
   sanitizeSettings,
   type Controller,

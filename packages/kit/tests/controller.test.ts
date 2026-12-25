@@ -34,6 +34,18 @@ describe('テーマの連動', () => {
     expect(sanitizeSettings({ icon: { variant: 'retro' }, ui: 'formal' })).toEqual({ ui: 'formal', icon: { variant: 'retro' } });
   });
 
+  it('文字の大きさは属性に反映し、プリセットを変えても残る', () => {
+    const controller = createController({ engine: null });
+    const disconnect = controller.connect();
+    expect(root.dataset.textSize).toBe('md');
+    controller.update({ textSize: 'lg' });
+    controller.setPreset('wa');
+    expect(root.dataset.textSize).toBe('lg');
+    expect(sanitizeSettings({ textSize: 'xl' })).toEqual({ textSize: 'xl' });
+    expect(sanitizeSettings({ textSize: 'huge' })).toEqual({});
+    disconnect();
+  });
+
   it('個別の上書きは update で残り、setPreset で消える', () => {
     const { engine, state } = fakeEngine();
     const controller = createController({ engine });

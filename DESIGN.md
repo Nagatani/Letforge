@@ -24,7 +24,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | | Plucklet | Glyphlet | Trellislet |
 | --- | --- | --- | --- |
 | 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
-| 規模 | 70 音 × 10 テーマ | アイコン 108 × 8 種の描き方、イラスト 10 | 56 種（React の 2 形式と Web Components） |
+| 規模 | 70 音 × 10 テーマ | アイコン 108 × 8 種の描き方、イラスト 10 | 59 種（React の 2 形式と Web Components） |
 | テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
 | 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
 | 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |
@@ -80,6 +80,8 @@ src/elements/   startLetforge()、<lf-icon>
 `ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
 上書きを残したまま変えるときは `update({ preset })` を使う。
 
+文字の大きさ（`textSize`）は読みやすさの設定なので、明るさや音量と同じくプリセットに含めない。`data-text-size` として反映する。
+
 ### 1 つの操作に 1 つの音
 
 「削除」を押すと、ボタン、モーダルの終了、通知の 3 つが同時に起きる。すべて鳴らすと濁るので、同じタスクの中で
@@ -110,7 +112,7 @@ Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` �
 ```
 <dir>/                 既定は src/letforge
   index.ts             導入済みの部品の入口（生成）
-  theme/tokens.css
+  theme/               tokens.css と、素の HTML に既定の文字を付ける base.css
   components/          または react-layer/、web-components/
   sound-engine/        --with-sound のとき
   icons/               --with-icons のとき。使うアイコンだけ

@@ -1,4 +1,5 @@
 import '@letforge/kit/tokens.css';
+import '@letforge/kit/base.css';
 import './hub.css';
 import { LetforgeProvider, ToastProvider } from '@letforge/kit/react';
 import { StrictMode } from 'react';

@@ -7,10 +7,12 @@ import {
   Checkbox,
   DataTable,
   Drawer,
+  Heading,
   Icon,
   IconLabel,
   Modal,
   Pagination,
+  Prose,
   Slider,
   Switch,
   Tabs,
@@ -54,6 +56,7 @@ export function HomePage() {
           <ToastCard />
           <NavigationCard />
           <InputsCard />
+          <TypographyCard />
         </div>
       </section>
       <section className="section" aria-labelledby="icons">
@@ -224,6 +227,24 @@ function InputsCard() {
         <TextInput type="email" label="メールアドレス" placeholder="name@example.com" />
         <TextInput type="password" label="パスワード" error="8 文字以上で入力してください" defaultValue="1234" />
       </div>
+    </Card>
+  );
+}
+
+function TypographyCard() {
+  return (
+    <Card title="読む" description="書体、字間、見出しの飾りもテーマで変わります">
+      <Heading level={3} decoration="theme" eyebrow="お知らせ">
+        夏季休業について
+      </Heading>
+      <Prose size="sm">
+        <p>
+          <mark>8 月 12 日から 15 日まで</mark>休業します。お急ぎのご用件は、<em>前日の正午</em>までにご連絡ください。
+        </p>
+        <blockquote>
+          <p>休業中のお問い合わせには、16 日から順にお返事します。</p>
+        </blockquote>
+      </Prose>
     </Card>
   );
 }

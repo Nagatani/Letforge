@@ -1,4 +1,4 @@
-import { ICON_VARIANTS, PRESETS, PRESET_NAMES, SOUND_THEMES, type ModeSetting, type SoundTheme, type UiTheme } from '@letforge/kit';
+import { ICON_VARIANTS, PRESETS, PRESET_NAMES, SOUND_THEMES, TEXT_SIZES, type ModeSetting, type SoundTheme, type TextSize, type UiTheme } from '@letforge/kit';
 import { Button, Icon, Select, Slider, Switch, useLetforge } from '@letforge/kit/react';
 import { UndoIcon } from 'glyphlet/react/switchable';
 import { hasStroke, ICON_LABEL, PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
@@ -9,9 +9,11 @@ const MODES: Array<{ value: ModeSetting; label: string }> = [
   { value: 'dark', label: 'ダーク' },
 ];
 
+const TEXT_SIZE_LABEL: Record<TextSize, string> = { sm: '小', md: '標準', lg: '大', xl: '特大' };
+
 /** UI・アイコン・音を個別に上書きする操作。 */
 export function ThemeControls() {
-  const { settings, ui, icon, sound, muted, volume, preset, update, setPreset } = useLetforge();
+  const { settings, ui, icon, sound, muted, volume, textSize, preset, update, setPreset } = useLetforge();
   const base = PRESETS[preset];
   const changed = settings.ui !== undefined || settings.icon !== undefined || settings.sound !== undefined;
   return (
@@ -27,6 +29,12 @@ export function ThemeControls() {
         value={settings.mode}
         options={MODES}
         onValueChange={(value) => update({ mode: value as ModeSetting })}
+      />
+      <Select
+        label="文字の大きさ"
+        value={textSize}
+        options={TEXT_SIZES.map((name) => ({ value: name, label: TEXT_SIZE_LABEL[name] }))}
+        onValueChange={(value) => update({ textSize: value as TextSize })}
       />
       <Select
         label="アイコン"
