@@ -24,7 +24,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | | Plucklet | Glyphlet | Trellislet |
 | --- | --- | --- | --- |
 | 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
-| 規模 | 56 音 × 6 テーマ | アイコン 108 × 6 種の描き方、イラスト 10 | React 56 種、Web Components 22 種 |
+| 規模 | 70 音 × 10 テーマ | アイコン 108 × 6 種の描き方、イラスト 10 | React 56 種、Web Components 22 種 |
 | テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
 | 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
 | 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |
@@ -71,8 +71,8 @@ src/elements/   startLetforge()、<lf-icon>
 | `minimal` | `minimal` | Outline、線幅 1.75 | `modern` |
 | `soft` | `soft` | Duotone、線幅 2 | `organic` |
 | `brutal` | `brutal` | Retro（線画に変えたときの線幅は 2.75） | `retro` |
-| `formal` | `formal` | Outline、線幅 1.5 | `modern` |
-| `classic` | `classic` | Organic、線幅 2.5 | `organic` |
+| `formal` | `formal` | Outline、線幅 1.5 | `felt` |
+| `classic` | `classic` | Organic、線幅 2.5 | `mechanical` |
 | `cyber` | `cyber` | Cyberpunk、線幅 2 | `cyberpunk` |
 
 `ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。

@@ -53,7 +53,7 @@ export const COMPONENTS = {
   skeleton: { label: 'スケルトン', events: [], roles: [], related: [] },
   'progress-bar': { label: 'プログレスバー', events: [], roles: [], related: [] },
   tabs: { label: 'タブ', events: ['tab.change'], roles: [], related: [] },
-  accordion: { label: 'アコーディオン', events: ['disclosure.open', 'disclosure.close'], roles: [], related: [] },
+  accordion: { label: 'アコーディオン', events: ['section.open', 'section.close'], roles: [], related: [] },
   card: { label: 'カード', events: [], roles: [], related: [] },
   'data-table': {
     label: 'データテーブル',
@@ -85,7 +85,7 @@ export const COMPONENTS = {
   breadcrumb: { label: 'パンくずリスト', events: [], roles: [], related: [] },
   stepper: { label: '手順', events: ['tab.change'], roles: [], related: [] },
   timeline: { label: 'タイムライン', events: [], roles: [], related: [] },
-  'tree-view': { label: 'ツリー', events: ['choice.change', 'disclosure.open', 'disclosure.close'], roles: [], related: [] },
+  'tree-view': { label: 'ツリー', events: ['choice.change', 'section.open', 'section.close'], roles: [], related: [] },
   'side-nav': { label: 'サイドメニュー', events: ['tab.change'], roles: [], related: [] },
   'page-header': { label: 'ページの見出し', events: [], roles: [], related: [] },
   stat: { label: '数値', events: [], roles: [], related: [] },

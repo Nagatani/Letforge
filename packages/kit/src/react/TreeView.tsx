@@ -25,7 +25,7 @@ export function TreeView({ sound, onValueChange, expanded, defaultExpanded, onEx
       onExpandedChange={(next) => {
         const before = expanded ?? inner.current;
         inner.current = next;
-        emit(next.length < before.length ? 'disclosure.close' : 'disclosure.open', sound);
+        emit(next.length < before.length ? 'section.close' : 'section.open', sound);
         onExpandedChange?.(next);
       }}
     />
