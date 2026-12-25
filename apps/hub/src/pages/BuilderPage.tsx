@@ -1,5 +1,5 @@
 import { buildAddCommand } from '@letforge/cli/command';
-import { Alert, Button, Checkbox, Icon, RadioGroup, Switch, Tabs, Tag, TextInput, useSound, useToast } from '@letforge/kit/react';
+import { Button, Checkbox, Icon, RadioGroup, Switch, Tabs, Tag, TextInput, useSound, useToast } from '@letforge/kit/react';
 import type { SoundId } from '@letforge/kit';
 import { CopyIcon, PlayIcon } from 'glyphlet/react/switchable';
 import { Fragment, useState } from 'react';
@@ -34,10 +34,7 @@ export function BuilderPage() {
   const { play } = useSound();
   const { toast } = useToast();
 
-  const available = catalog.components.filter(({ formats }) => formats.includes(format));
-  // 形式を変えても選択は覚えておき、その形式にあるものだけをコマンドに入れる
-  const chosen = available.filter(({ name }) => selected.includes(name));
-  const dropped = catalog.components.filter((item) => selected.includes(item.name) && !available.includes(item));
+  const chosen = catalog.components.filter(({ name }) => selected.includes(name));
   const sounds = sound ? unique(chosen.flatMap((item) => item.sounds)) : [];
   const related = icons ? unique(chosen.flatMap((item) => item.icons)) : [];
   const ready = chosen.length > 0 || extraIcons.length > 0;
@@ -81,7 +78,7 @@ export function BuilderPage() {
           <fieldset className="group">
             <legend>部品</legend>
             <div className="row">
-              <Button size="sm" variant="ghost" onClick={() => setSelected(available.map(({ name }) => name))}>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(catalog.components.map(({ name }) => name))}>
                 すべて選ぶ
               </Button>
               <Button size="sm" variant="ghost" disabled={chosen.length === 0} onClick={() => setSelected([])}>
@@ -89,7 +86,7 @@ export function BuilderPage() {
               </Button>
             </div>
             <div className="picker">
-              {available.map(({ name, label }) => (
+              {catalog.components.map(({ name, label }) => (
                 <Checkbox
                   key={name}
                   label={
@@ -102,11 +99,6 @@ export function BuilderPage() {
                 />
               ))}
             </div>
-            {dropped.length > 0 && (
-              <Alert variant="info" size="sm">
-                この形式にない部品は含めません：{dropped.map(({ label }) => label).join('、')}
-              </Alert>
-            )}
           </fieldset>
 
           <fieldset className="group">

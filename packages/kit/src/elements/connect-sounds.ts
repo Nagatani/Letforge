@@ -16,6 +16,39 @@ const PRESS: Record<string, SoundEvent> = {
   danger: 'press.danger',
 };
 
+/** `tl-change` で鳴らす音。切り替えや増減のように、値で変わるものは関数にする。 */
+const CHANGE: Record<string, SoundEvent | ((detail: any) => SoundEvent)> = {
+  'tl-switch': ({ checked }) => (checked ? 'toggle.on' : 'toggle.off'),
+  'tl-checkbox': ({ checked }) => (checked ? 'check.on' : 'check.off'),
+  // 空欄は、どの数よりも小さいとみなす
+  'tl-number-input': ({ value, previous }) => ((value ?? -Infinity) > (previous ?? -Infinity) ? 'step.up' : 'step.down'),
+  'tl-tabs': 'tab.change',
+  'tl-side-nav': 'tab.change',
+  'tl-slider': 'slide.change',
+  'tl-pin-input': 'slide.change',
+  'tl-pagination': 'page.change',
+  'tl-data-table': 'page.change',
+  'tl-file-upload': 'file.add',
+  'tl-select': 'choice.change',
+  'tl-combobox': 'choice.change',
+  'tl-radio-group': 'choice.change',
+  'tl-segmented-control': 'choice.change',
+  'tl-tag-input': 'choice.change',
+  'tl-calendar': 'choice.change',
+  'tl-date-picker': 'choice.change',
+  'tl-tree-view': 'choice.change',
+};
+
+/** `open` 属性の変化で鳴らす音。 */
+const OPEN: Record<string, 'modal' | 'drawer' | 'disclosure'> = {
+  'tl-modal': 'modal',
+  'tl-confirm-dialog': 'modal',
+  'tl-command-palette': 'modal',
+  'tl-drawer': 'drawer',
+  'tl-popover': 'disclosure',
+  'tl-menu': 'disclosure',
+};
+
 /** `tl-*` 要素の操作に音を付ける。イベントを root で受けるので、あとから増えた要素にも効く。 */
 export function connectSounds(root: Document | HTMLElement, { emit, play }: Controller): () => void {
   const abort = new AbortController();
@@ -45,11 +78,8 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
   );
 
   listen('tl-change', ({ detail }, host) => {
-    const setting = settingOf(host);
-    if (host.localName === 'tl-switch') emit(detail.checked ? 'toggle.on' : 'toggle.off', setting);
-    if (host.localName === 'tl-checkbox') emit(detail.checked ? 'check.on' : 'check.off', setting);
-    if (host.localName === 'tl-tabs') emit('tab.change', setting);
-    if (host.localName === 'tl-slider') emit('slide.change', setting);
+    const event = CHANGE[host.localName];
+    if (event) emit(typeof event === 'function' ? event(detail) : event, settingOf(host));
   });
   listen('tl-toggle', ({ detail }, host) => {
     emit(detail.open ? 'section.open' : 'section.close', settingOf(host.closest('[data-sound]') ?? host));
@@ -58,13 +88,23 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
     if (host.localName === 'tl-alert' || host.localName === 'tl-banner') emit('alert.close', settingOf(host));
   });
 
-  // close() による終了ではイベントが起きないため、tl-modal は open 属性の変化で見分ける
+  listen('tl-select', (_event, host) => {
+    if (host.localName === 'tl-menu') emit('menu.select', settingOf(host));
+    if (host.localName === 'tl-stepper') emit('tab.change', settingOf(host));
+  });
+  listen('tl-sort', (_event, host) => emit('sort.change', settingOf(host)));
+  listen('tl-remove', (_event, host) => emit('item.remove', settingOf(host)));
+  listen('tl-reject', (_event, host) => emit('toast.danger', settingOf(host)));
+  listen('tl-toast', ({ detail }, host) => emit(`toast.${detail.variant as 'neutral'}`, settingOf(host)));
+
+  // close() による終了ではイベントが起きないため、重ねて出す要素は open 属性の変化で見分ける
   const observer = new MutationObserver((records) => {
     for (const { target, oldValue } of records) {
       const host = target as Element;
       const open = host.hasAttribute('open');
-      if (host.localName !== 'tl-modal' || open === (oldValue !== null)) continue;
-      emit(open ? 'modal.open' : 'modal.close', settingOf(host));
+      const kind = OPEN[host.localName];
+      if (!kind || open === (oldValue !== null)) continue;
+      emit(`${kind}.${open ? 'open' : 'close'}`, settingOf(host));
     }
   });
   observer.observe(root, { subtree: true, attributeFilter: ['open'], attributeOldValue: true });

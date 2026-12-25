@@ -2,9 +2,8 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
-import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
-import { COMPONENT_NAMES, componentName, FORMAT_LABEL, FORMATS, pascal, type Format } from './names.ts';
+import { COMPONENT_NAMES, componentName, FORMATS, pascal, type Format } from './names.ts';
 import { merge, plan, type AddRequest } from './plan.ts';
 import {
   checkDir,
@@ -17,7 +16,7 @@ import {
   type Project,
   type Result,
 } from './project.ts';
-import { componentPath, describe, readSources } from './registry.ts';
+import { describe, readSources } from './registry.ts';
 
 const HELP = `letforge — UI・アイコン・効果音を、必要な分だけプロジェクトへコピーする
 
@@ -171,15 +170,7 @@ function add(args: string[], output: Output): number {
   const { values, request } = parseAdd(args);
   const { cwd, project, isNew } = openProject(values);
   const sources = readSources();
-  const available = (name: ComponentName) => sources.has(componentPath(name, project.format));
-
-  const components = values.all ? COMPONENT_NAMES.filter(available) : request.components;
-  const missing = components.filter((name) => !available(name));
-  if (missing.length > 0) {
-    throw new UsageError(
-      `${FORMAT_LABEL[project.format]} 版がない部品です: ${missing.join(', ')}\n使える名前: ${COMPONENT_NAMES.filter(available).join(', ')}`,
-    );
-  }
+  const components = values.all ? COMPONENT_NAMES : request.components;
   checkIcons(request.extraIcons);
 
   const next: Project = { ...project, ...merge(project, { ...request, components }) };
@@ -213,8 +204,8 @@ function list(args: string[], { log }: Output): number {
   }
   if (!kind || kind === 'components') {
     log(`部品（${catalog.components.length}）\n`);
-    for (const { name, label, formats, sounds, icons } of catalog.components) {
-      log(`  ${pad(name, 18)}${pad(label, 22)}${formats.includes('wc') ? 'React / WC' : 'React'}`);
+    for (const { name, label, sounds, icons } of catalog.components) {
+      log(`  ${pad(name, 18)}${label}`);
       if (sounds.length > 0) log(`  ${' '.repeat(18)}音: ${sounds.join(', ')}`);
       if (icons.length > 0) log(`  ${' '.repeat(18)}アイコン: ${icons.join(', ')}`);
     }

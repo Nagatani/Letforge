@@ -24,7 +24,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | | Plucklet | Glyphlet | Trellislet |
 | --- | --- | --- | --- |
 | 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
-| 規模 | 70 音 × 10 テーマ | アイコン 108 × 8 種の描き方、イラスト 10 | React 56 種、Web Components 22 種 |
+| 規模 | 70 音 × 10 テーマ | アイコン 108 × 8 種の描き方、イラスト 10 | 56 種（React の 2 形式と Web Components） |
 | テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
 | 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
 | 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |

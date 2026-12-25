@@ -1,6 +1,6 @@
 {
   "name": "@letforge/cli",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "必要な UI・アイコン・効果音だけを別プロジェクトへコピーする、依存なしの CLI",
   "license": "MIT",

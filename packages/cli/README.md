@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.8.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.9.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -77,7 +77,13 @@ letforge.setPreset('brutal');
 ```html
 <tl-button variant="danger" data-sound="trash">削除</tl-button>
 <tl-button data-sound="none">無音</tl-button>
+<tl-select label="言語" name="lang">
+  <option value="ja">日本語</option>
+  <option value="en">English</option>
+</tl-select>
 ```
+
+React 版と同じ部品がすべて使えます。一覧や表のデータは、属性に JSON で書くか、プロパティに配列を代入します。
 
 TypeScript と CSS を扱えるバンドラー（Vite など）が必要です。CSS Modules 版では `vite/client` の型を有効にしてください。
 

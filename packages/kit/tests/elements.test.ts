@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import 'trellislet/web-components';
 import { afterEach, describe, expect, it } from 'vitest';
+import { COMPONENTS } from '../src/core/components';
 import { startLetforge, type Letforge } from '../src/elements';
 import { $, fakeEngine } from './helpers';
 
@@ -91,4 +93,38 @@ it('要素が内側で使うアイコンも描き方に合わせて変わり、�
   expect(fill()).toBe('none');
   inner($('tl-banner'), 'button').click();
   expect(heard()).toEqual(['popupClose']);
+});
+
+describe('Web Components の音', () => {
+  const inside = (tag: string, selector: string) => inner($(tag), selector);
+
+  it.each<[string, string, (tag: string) => void, string[]]>([
+    ['tl-radio-group', '<option value="a">A</option>', (tag) => inside(tag, 'input').click(), ['select']],
+    ['tl-number-input', '', (tag) => inside(tag, '[aria-label="増やす"]').click(), ['increase']],
+    ['tl-number-input', '', (tag) => inside(tag, '[aria-label="減らす"]').click(), ['decrease']],
+    ['tl-tag', 'A', (tag) => inside(tag, 'button').click(), ['trash']],
+    ['tl-popover', '', (tag) => inside(tag, 'button').click(), ['popupOpen']],
+    ['tl-toast', '', () => ($('tl-toast') as HTMLElementTagNameMap['tl-toast']).toast({ title: 'x', variant: 'success' }), ['success']],
+    ['tl-drawer', '', () => ($('tl-drawer') as HTMLElementTagNameMap['tl-drawer']).show(), ['drawerOpen']],
+    ['tl-confirm-dialog', '', () => ($('tl-confirm-dialog') as HTMLElementTagNameMap['tl-confirm-dialog']).show(), ['popupOpen']],
+  ])('%s の操作で鳴る', async (tag, children, act, want) => {
+    const { heard } = start(`<${tag} label="x" value="${tag === 'tl-number-input' ? 3 : ''}" removable>${children}</${tag}>`);
+    act(tag);
+    expect(await after(heard)).toEqual(want);
+  });
+
+  it('消したときは、値の変化ではなく消した音だけが鳴る', () => {
+    const { heard } = start(`<tl-tag-input label="x" value='["a"]'></tl-tag-input>`);
+    inner(inside('tl-tag-input', 'tl-tag'), 'button').click();
+    expect(heard()).toEqual(['trash']);
+  });
+
+  it('音を持つ部品は、どの要素でも配線されている', () => {
+    const source = readFileSync('src/elements/connect-sounds.ts', 'utf8');
+    const own = ['icon-button', 'text-input', 'progress-bar'];
+    const silent = Object.entries(COMPONENTS)
+      .filter(([name, { events }]) => events.length > 0 && !own.includes(name) && !['tag', 'accordion', 'toast'].includes(name))
+      .filter(([name]) => !source.includes(`tl-${name}`));
+    expect(silent.map(([name]) => name)).toEqual([]);
+  });
 });
