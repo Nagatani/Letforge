@@ -96,7 +96,7 @@ function packageEntry(specifier: string, format: Format): string | undefined {
 }
 
 /** アイコンの描き方ごとの原本。線画と Duotone は icons.* に含まれる。 */
-const ICON_SETS = ['modern', 'organic', 'retro', 'cyberpunk'] as const;
+const ICON_SETS = ['modern', 'organic', 'retro', 'cyberpunk', 'wa', 'showa'] as const;
 
 function pick(source: string, block: RegExp, names: readonly string[], nameOf: (raw: string) => string): string[] {
   const blocks = new Map([...source.matchAll(block)].map((match) => [match[1]!, match[0].trimEnd()]));

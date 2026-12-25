@@ -58,7 +58,7 @@ export function HomePage() {
       </section>
       <section className="section" aria-labelledby="icons">
         <h2 id="icons">アイコンだけを切り替える</h2>
-        <p className="hint">部品の中の矢印やチェックも、選んだ描き方に変わります。Modern から Cyberpunk までは、同じ名前の効果音に合わせて描いたものです。</p>
+        <p className="hint">部品の中の矢印やチェックも、選んだ描き方に変わります。Modern から Showa までは、効果音に合わせて描いたものです。</p>
         <IconSetCards />
       </section>
       <section className="section" aria-labelledby="mix">

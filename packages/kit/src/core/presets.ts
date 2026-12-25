@@ -3,12 +3,12 @@ import type { SoundTheme } from './engine';
 export type UiTheme = 'minimal' | 'soft' | 'brutal' | 'formal' | 'classic' | 'cyber' | 'wa' | 'showa';
 export type PresetName = UiTheme;
 
-/** アイコンの描き方。後ろの 4 つは、同じ名前の音色に合わせて描いたセット。 */
-export const ICON_VARIANTS = ['outline', 'duotone', 'modern', 'organic', 'retro', 'cyberpunk'] as const;
+/** アイコンの描き方。`modern` から後ろは、音色に合わせて描いたセット（`showa` は音色 `vintage`、ほかは同じ名前の音色）。 */
+export const ICON_VARIANTS = ['outline', 'duotone', 'modern', 'organic', 'retro', 'cyberpunk', 'wa', 'showa'] as const;
 export type IconVariant = (typeof ICON_VARIANTS)[number];
 
-/** 描き方だけを変えたときの線幅。ここにないものは、プリセットの線幅を引き継ぐ。`retro` はドット絵なので使わない。 */
-export const VARIANT_STROKE: Partial<Record<IconVariant, number>> = { modern: 1.5, organic: 2.5, cyberpunk: 2 };
+/** 描き方だけを変えたときの線幅。ここにないものは、プリセットの線幅を引き継ぐ。`retro`（ドット絵）と `wa`（切り絵）には線がないので使わない。 */
+export const VARIANT_STROKE: Partial<Record<IconVariant, number>> = { modern: 1.5, organic: 2.5, cyberpunk: 2, showa: 2.25 };
 
 /**
  * 描き方に合う大きさにする。
@@ -44,8 +44,8 @@ export const PRESETS: Readonly<Record<PresetName, Preset>> = {
   formal: { ui: 'formal', icon: { variant: 'outline', strokeWidth: 1.5 }, sound: 'felt' },
   classic: { ui: 'classic', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'mechanical' },
   cyber: { ui: 'cyber', icon: { variant: 'cyberpunk', strokeWidth: 2 }, sound: 'cyberpunk' },
-  wa: { ui: 'wa', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'wa' },
-  showa: { ui: 'showa', icon: { variant: 'duotone', strokeWidth: 2.25 }, sound: 'vintage' },
+  wa: { ui: 'wa', icon: { variant: 'wa', strokeWidth: 2 }, sound: 'wa' },
+  showa: { ui: 'showa', icon: { variant: 'showa', strokeWidth: 2.25 }, sound: 'vintage' },
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];
