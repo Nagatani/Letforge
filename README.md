@@ -8,15 +8,15 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | --- | --- | --- |
 | UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 56 種、Web Components 22 種（6 テーマ） |
 | アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 6 種の描き方、イラスト 10 種 |
-| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 56 音 × 6 テーマ |
+| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 70 音 × 10 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
 | --- | --- | --- | --- |
 | `minimal` | 細い罫線、墨色 | Outline | Modern |
 | `soft` | 大きな丸み、青緑 | Duotone | Organic |
 | `brutal` | 角なし、太い枠、朱色 | Retro（ドット絵） | Retro 8-bit |
-| `formal` | 紺と罫線、業務画面向け | Outline（細線） | Modern |
-| `classic` | 明朝体と生成り、書類向け | Organic（太い筆の線） | Organic |
+| `formal` | 紺と罫線、業務画面向け | Outline（細線） | Felt |
+| `classic` | 明朝体と生成り、書類向け | Organic（太い筆の線） | Mechanical |
 | `cyber` | 直角とネオン | Cyberpunk（直線と切り欠き） | Cyberpunk |
 
 アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk` の 6 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。`retro` は 16px の倍数にそろえて、ドットがにじまないようにします。
@@ -26,7 +26,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.5.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.6.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。
@@ -48,7 +48,7 @@ update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
 ```
 
 - 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。
-- 音色は `modern`、`organic`、`retro`、`cyberpunk`、`felt`（弱音のピアノ）、`mechanical`（タイプライターと小さなベル）の 6 種です。後ろの 2 つはプリセットには入っておらず、`update({ sound: 'felt' })` のように選びます。
+- 音色は `modern`、`organic`、`retro`、`cyberpunk`、`felt`（弱音のピアノ）、`mechanical`（タイプライターと小さなベル）、`wa`（琴や拍子木）、`crystal`（グラスと風鈴）、`vintage`（黒電話と昭和の家電）、`dream`（丸いシンセ）の 10 種です。後ろの 4 つはプリセットには入っておらず、`update({ sound: 'wa' })` のように選びます。
 - 同時に起きた音は、もっとも大事な 1 つだけが鳴ります。
 - ブラウザの制限により、最初のクリックやキー入力までは音が鳴りません。
 

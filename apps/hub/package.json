@@ -1,6 +1,6 @@
 {
   "name": "@letforge/hub",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "UI・アイコン・効果音の連動を体験できる統合ハブ",
   "license": "MIT",

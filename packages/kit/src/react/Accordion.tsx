@@ -21,7 +21,7 @@ export function Accordion({ sound, value, defaultValue, onValueChange, ...rest }
       onValueChange={(next) => {
         const before = value ?? inner.current;
         inner.current = next;
-        emit(next.some((item) => !before.includes(item)) ? 'disclosure.open' : 'disclosure.close', sound);
+        emit(next.some((item) => !before.includes(item)) ? 'section.open' : 'section.close', sound);
         onValueChange?.(next);
       }}
     />

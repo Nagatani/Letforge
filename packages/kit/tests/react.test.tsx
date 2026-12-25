@@ -77,7 +77,7 @@ describe('音の配線', () => {
     };
     expectPair($('[aria-label="通知"]'), ['toggleOn', 'toggleOff']);
     expectPair($('[aria-label="同意"]'), ['checkboxOn', 'checkboxOff']);
-    expectPair(byText('button', '質問'), ['popupOpen', 'popupClose']);
+    expectPair(byText('button', '質問'), ['expand', 'collapse']);
   });
 
   it('選択・タブ・ページ送り・タグの削除で鳴る', () => {
@@ -277,7 +277,7 @@ describe('追加した部品', () => {
     click($('[aria-label*="総務部"]'));
     expect(heard()).toEqual(['trash']);
     click($('[role="treeitem"] svg').parentElement!);
-    expect(heard()).toEqual(['popupOpen']);
+    expect(heard()).toEqual(['expand']);
     click($('[aria-label="閉じる"]'));
     expect(heard()).toEqual(['popupClose']);
   });

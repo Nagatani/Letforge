@@ -22,6 +22,8 @@ export const SOUND_EVENTS = {
   'sort.change': 'softTap',
   'disclosure.open': 'popupOpen',
   'disclosure.close': 'popupClose',
+  'section.open': 'expand',
+  'section.close': 'collapse',
 
   'modal.open': 'popupOpen',
   'modal.close': 'popupClose',

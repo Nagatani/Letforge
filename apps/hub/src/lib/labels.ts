@@ -25,4 +25,8 @@ export const SOUND_LABEL: Record<SoundTheme, string> = {
   cyberpunk: 'Cyberpunk',
   felt: 'Felt',
   mechanical: 'Mechanical',
+  wa: 'Wa',
+  crystal: 'Crystal',
+  vintage: 'Vintage',
+  dream: 'Dream',
 };

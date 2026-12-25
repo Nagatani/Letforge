@@ -52,7 +52,7 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
     if (host.localName === 'tl-slider') emit('slide.change', setting);
   });
   listen('tl-toggle', ({ detail }, host) => {
-    emit(detail.open ? 'disclosure.open' : 'disclosure.close', settingOf(host.closest('[data-sound]') ?? host));
+    emit(detail.open ? 'section.open' : 'section.close', settingOf(host.closest('[data-sound]') ?? host));
   });
   listen('tl-close', (_event, host) => {
     if (host.localName === 'tl-alert' || host.localName === 'tl-banner') emit('alert.close', settingOf(host));
