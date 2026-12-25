@@ -15,7 +15,7 @@ describe('init', () => {
   it('トークンと共通のファイルだけを置き、音とアイコンの本体は含めない', () => {
     const app = createApp();
     expect(letforge(app, 'init', '--preset', 'soft').code).toBe(0);
-    for (const path of ['theme/tokens.css', 'components/lib/cx.ts', 'kit/react/LetforgeProvider.tsx', 'index.ts']) {
+    for (const path of ['theme/tokens.css', 'theme/base.css', 'components/lib/cx.ts', 'kit/react/LetforgeProvider.tsx', 'index.ts']) {
       expect(existsSync(at(app, path)), path).toBe(true);
     }
     expect(existsSync(at(app, 'sound-engine'))).toBe(false);
@@ -155,7 +155,7 @@ describe('list', () => {
 
   it('部品・アイコン・効果音を表示する', () => {
     const { output } = list();
-    for (const text of ['部品（56）', 'アイコン（108）', '効果音（70）', 'data-table', 'check-circle', 'toggleOn']) {
+    for (const text of ['部品（59）', 'アイコン（108）', '効果音（70）', 'data-table', 'check-circle', 'toggleOn']) {
       expect(output).toContain(text);
     }
     expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(70);

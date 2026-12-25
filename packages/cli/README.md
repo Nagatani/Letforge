@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.9.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.10.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -16,7 +16,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.9.0.tgz add button modal --wi
 
 | コマンド | 内容 |
 | --- | --- |
-| `letforge init` | `tokens.css` と、テーマを切り替える Provider などの共通ファイルを置く |
+| `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
 | `letforge list [components \| icons \| sounds]` | 一覧を表示する（`--json` で JSON） |
 
@@ -64,6 +64,8 @@ function DeleteButton() {
   return <Button variant="danger" sound="trash" leadingIcon={<Icon of={TrashIcon} />}>削除</Button>;
 }
 ```
+
+`theme/base.css` も読み込むと、`body` や `h1`〜`h6` などの素の HTML に、テーマに合った既定の書体と大きさが付きます（任意）。文字の大きさは `update({ textSize: 'lg' })` で変えられ、部品の高さも連動します（`sm` / `md` / `lg` / `xl`）。
 
 ### Web Components
 

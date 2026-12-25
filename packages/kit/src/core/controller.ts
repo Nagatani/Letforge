@@ -5,6 +5,10 @@ import { ICON_VARIANTS, PRESETS, VARIANT_STROKE, type IconStyle, type IconVarian
 
 export type ModeSetting = 'light' | 'dark' | 'system';
 
+/** 文字の大きさ。部品の高さも一緒に変わる。 */
+export const TEXT_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+
 /** 利用者が選んだ設定。`ui` `icon` `sound` は、プリセットからの上書き。 */
 export interface LetforgeSettings {
   preset: PresetName;
@@ -12,6 +16,7 @@ export interface LetforgeSettings {
   ui?: UiTheme;
   icon?: Partial<IconStyle>;
   sound?: SoundTheme;
+  textSize: TextSize;
   muted: boolean;
   /** 0〜1 */
   volume: number;
@@ -24,6 +29,7 @@ export interface LetforgeTheme {
   ui: UiTheme;
   icon: IconStyle;
   sound: SoundTheme;
+  textSize: TextSize;
   muted: boolean;
   volume: number;
 }
@@ -48,7 +54,7 @@ export interface Controller {
   /** 接続前の状態。サーバー側での描画に使う。 */
   getInitialSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
-  /** UI・アイコン・音をまとめて切り替える。個別の上書きは消える。 */
+  /** UI・アイコン・音をまとめて切り替える。個別の上書きは消える。明るさ、文字の大きさ、音量はそのまま。 */
   setPreset(preset: PresetName): void;
   /** 一部だけ変える。上書きをやめるには `undefined` を渡す。 */
   update(patch: Partial<LetforgeSettings>): void;
@@ -61,7 +67,7 @@ export interface Controller {
   connect(target?: HTMLElement): () => void;
 }
 
-const DEFAULTS: LetforgeSettings = { preset: 'minimal', mode: 'system', muted: false, volume: 0.8 };
+const DEFAULTS: LetforgeSettings = { preset: 'minimal', mode: 'system', textSize: 'md', muted: false, volume: 0.8 };
 const MODES: readonly unknown[] = ['light', 'dark', 'system'] satisfies ModeSetting[];
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -77,6 +83,7 @@ export function sanitizeSettings(input: unknown): Partial<LetforgeSettings> {
   if (MODES.includes(input.mode)) result.mode = input.mode as ModeSetting;
   if (isPreset(input.ui)) result.ui = input.ui;
   if ((SOUND_THEMES as readonly unknown[]).includes(input.sound)) result.sound = input.sound as SoundTheme;
+  if ((TEXT_SIZES as readonly unknown[]).includes(input.textSize)) result.textSize = input.textSize as TextSize;
   if (typeof input.muted === 'boolean') result.muted = input.muted;
   if (isWithin(input.volume, 0, 1)) result.volume = input.volume;
   if (isObject(input.icon)) {
@@ -102,6 +109,7 @@ function resolve(settings: LetforgeSettings, systemDark: boolean): LetforgeTheme
     ui: settings.ui ?? preset.ui,
     icon: resolveIcon(preset.icon, settings.icon),
     sound: settings.sound ?? preset.sound,
+    textSize: settings.textSize,
     muted: settings.muted,
     volume: settings.volume,
   };
@@ -138,6 +146,7 @@ export function createController(options: ControllerOptions = {}): Controller {
     const { theme } = snapshot;
     target.dataset.theme = theme.ui;
     target.dataset.mode = theme.mode;
+    target.dataset.textSize = theme.textSize;
     engine?.setTheme(theme.sound);
     engine?.setVolume(theme.volume);
     engine?.setMuted(theme.muted);

@@ -21,7 +21,7 @@ import { describe, readSources } from './registry.ts';
 const HELP = `letforge — UI・アイコン・効果音を、必要な分だけプロジェクトへコピーする
 
 使い方
-  letforge init                    共通のファイル（tokens.css、テーマの切り替え）を置く
+  letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
   letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
   letforge list [種類]             一覧を表示する。種類: components / icons / sounds
 
@@ -121,11 +121,12 @@ const importPath = (project: Project) => `./${project.dir.replace(/^src\//, '')}
 
 function initGuide(project: Project): string {
   const path = importPath(project);
-  if (project.format === 'wc') return `\nアプリの入口で読み込んでください:\n\n  import '${path}/theme/tokens.css';\n  import '${path}';\n`;
+  if (project.format === 'wc') return `\nアプリの入口で読み込んでください:\n\n  import '${path}/theme/tokens.css';\n  import '${path}/theme/base.css'; // 素の HTML にも既定の文字を付ける（任意）\n  import '${path}';\n`;
   return `
 アプリの入口（main.tsx など）で読み込み、全体を囲んでください:
 
   import '${path}/theme/tokens.css';
+  import '${path}/theme/base.css'; // 素の HTML にも既定の文字を付ける（任意）
   import { LetforgeProvider } from '${path}';
 
   <LetforgeProvider initial={{ preset: '${project.preset}' }}>

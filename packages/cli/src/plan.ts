@@ -215,7 +215,7 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
   const replaced = overrides(sources, install);
   const read = (id: string) => replaced.get(id) ?? sources.get(id);
 
-  const entries = ['trellislet/src/theme/tokens.css'];
+  const entries = ['trellislet/src/theme/tokens.css', 'trellislet/src/theme/base.css'];
   if (format === 'wc') {
     entries.push('kit/src/elements/index.ts', 'trellislet/src/web-components/tl-base.ts');
   } else {

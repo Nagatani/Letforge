@@ -93,6 +93,9 @@ export const COMPONENTS = {
   'ledger-table': { label: '明細表', events: [], roles: [], related: [] },
   'approval-stamps': { label: '押印欄', events: [], roles: [], related: [] },
   'clause-list': { label: '条文', events: [], roles: [], related: [] },
+  heading: { label: '見出し', events: [], roles: [], related: [] },
+  text: { label: '本文・強調', events: [], roles: [], related: [] },
+  prose: { label: '文章', events: [], roles: [], related: [] },
   'document-sheet': { label: '書類の紙面', events: [], roles: [], related: [] },
 } as const satisfies Record<string, ComponentMeta>;
 

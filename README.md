@@ -6,7 +6,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 | 役割 | ライブラリ | 内容 |
 | --- | --- | --- |
-| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 56 種の部品を React と Web Components で（8 テーマ） |
+| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 59 種の部品を React と Web Components で（8 テーマ） |
 | アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 8 種の描き方、イラスト 10 種 |
 | 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 70 音 × 10 テーマ |
 
@@ -28,7 +28,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.9.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.10.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
@@ -47,6 +47,7 @@ import { Button, LetforgeProvider, Switch, useLetforge, useToast } from './letfo
 const { setPreset, update, toggleMute, play } = useLetforge();
 setPreset('brutal');                       // UI・アイコン・音をまとめて切り替える
 update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
+update({ textSize: 'lg' });                 // 文字の大きさ（sm / md / lg / xl）。部品の高さも変わる
 ```
 
 - 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。
