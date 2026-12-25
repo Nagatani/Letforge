@@ -7,7 +7,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | 役割 | ライブラリ | 内容 |
 | --- | --- | --- |
 | UI | [Trellislet](https://github.com/Nagatani/Trellislet) | React 56 種、Web Components 22 種（8 テーマ） |
-| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 6 種の描き方、イラスト 10 種 |
+| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 8 種の描き方、イラスト 10 種 |
 | 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 70 音 × 10 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
@@ -18,17 +18,17 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | `formal` | 紺と罫線、業務画面向け | Outline（細線） | Felt |
 | `classic` | 明朝体と生成り、書類向け | Organic（太い筆の線） | Mechanical |
 | `cyber` | 直角とネオン | Cyberpunk（直線と切り欠き） | Cyberpunk |
-| `wa` | 和紙と松葉色、明朝体の見出し | Organic（太い筆の線） | Wa |
-| `showa` | 丸ゴシックと焦げ茶の太枠 | Duotone | Vintage |
+| `wa` | 和紙と松葉色、明朝体の見出し | Wa（切り絵と家紋） | Wa |
+| `showa` | 丸ゴシックと焦げ茶の太枠 | Showa（看板の影付き文字） | Vintage |
 
-アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk` の 6 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。`retro` は 16px の倍数にそろえて、ドットがにじまないようにします。
+アイコンの描き方は `outline`、`duotone`、`modern`、`organic`、`retro`、`cyberpunk`、`wa`、`showa` の 8 種です。プリセットとは別に選べ、部品の中の矢印やチェックも一緒に変わります。`retro` は 16px の倍数にそろえて、ドットがにじまないようにします。
 
 ## 自分のプロジェクトで使う
 
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.7.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.8.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。

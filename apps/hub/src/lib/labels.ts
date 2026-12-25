@@ -18,7 +18,12 @@ export const ICON_LABEL: Record<IconVariant, string> = {
   organic: 'Organic',
   retro: 'Retro 8-bit',
   cyberpunk: 'Cyberpunk',
+  wa: 'Wa',
+  showa: 'Showa',
 };
+
+/** 線幅を変えられる描き方か。ドット絵と切り絵には線がない。 */
+export const hasStroke = (variant: IconVariant) => variant !== 'retro' && variant !== 'wa';
 
 export const SOUND_LABEL: Record<SoundTheme, string> = {
   modern: 'Modern',

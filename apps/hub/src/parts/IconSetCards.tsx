@@ -5,7 +5,7 @@ import { ICON_LABEL } from '../lib/labels';
 
 const SAMPLES = [BellIcon, CalendarIcon, FileIcon, HeartIcon, SearchIcon, SettingsIcon, TrashIcon];
 
-/** 6 種の描き方を並べた選択肢。部品の中の矢印やチェックも一緒に変わる。 */
+/** すべての描き方を並べた選択肢。部品の中の矢印やチェックも一緒に変わる。 */
 export function IconSetCards() {
   const { icon, update, play } = useLetforge();
   return (
