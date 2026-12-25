@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.6.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.7.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -37,7 +37,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.6.0.tgz add button modal --wi
 | 指定 | 内容 |
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
-| `--preset minimal \| soft \| brutal \| formal \| classic \| cyber` | 最初のテーマ |
+| `--preset minimal \| soft \| brutal \| formal \| classic \| cyber \| wa \| showa` | 最初のテーマ |
 | `--force` | 編集済みのファイルも上書きする |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
 | `--cwd <フォルダ>` | 対象のプロジェクト |

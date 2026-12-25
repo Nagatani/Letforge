@@ -1,3 +1,4 @@
+import { PRESET_NAMES } from '@letforge/kit';
 import {
   Accordion,
   Alert,
@@ -42,7 +43,7 @@ export function HomePage() {
   return (
     <>
       <h1 className="title">見た目、アイコン、操作音を、まとめて切り替える</h1>
-      <p className="lead">下の 6 つから選ぶと、この画面全体が変わります。選んだら、部品を触って音も確かめてください。</p>
+      <p className="lead">下の {PRESET_NAMES.length} つから選ぶと、この画面全体が変わります。選んだら、部品を触って音も確かめてください。</p>
       <PresetCards />
       <section className="section" aria-labelledby="try">
         <h2 id="try">触ってみる</h2>
