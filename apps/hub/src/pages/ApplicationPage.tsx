@@ -66,7 +66,7 @@ export function ApplicationPage() {
         eyebrow="電子決裁"
         title="稟議書"
         status={<Badge variant={done ? 'success' : 'warning'}>{done ? '決裁済み' : step === 0 ? '下書き' : '決裁待ち'}</Badge>}
-        description="プリセットを Formal か Classic にすると、書類らしい見た目になります。"
+        description="プリセットを Formal、Classic、Wa のどれかにすると、書類らしい見た目になります。"
         meta={[{ label: '文書番号', value: 'GA-2026-0412' }, { label: '起案日', value: '2026/04/01' }]}
       />
       <Stepper variant="arrow" steps={STEPS} current={step} onStepClick={done ? undefined : setStep} />

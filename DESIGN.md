@@ -74,6 +74,8 @@ src/elements/   startLetforge()、<lf-icon>
 | `formal` | `formal` | Outline、線幅 1.5 | `felt` |
 | `classic` | `classic` | Organic、線幅 2.5 | `mechanical` |
 | `cyber` | `cyber` | Cyberpunk、線幅 2 | `cyberpunk` |
+| `wa` | `wa` | Organic、線幅 2.5 | `wa` |
+| `showa` | `showa` | Duotone、線幅 2.25 | `vintage` |
 
 `ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
 上書きを残したまま変えるときは `update({ preset })` を使う。

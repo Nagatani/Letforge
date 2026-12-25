@@ -21,6 +21,12 @@ body {
 
 h1,
 h2,
+h3 {
+  font-family: var(--tl-font-heading);
+}
+
+h1,
+h2,
 p,
 ul,
 dl,
@@ -174,12 +180,13 @@ a {
 /* ---------- プリセット ---------- */
 .preset-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--tl-space-4);
 }
 
 .preset-card {
   display: grid;
+  align-content: start;
   gap: var(--tl-space-1);
   justify-items: start;
   padding: var(--tl-space-5);
@@ -189,6 +196,7 @@ a {
   box-shadow: var(--tl-shadow-sm);
   color: var(--tl-text);
   font: inherit;
+  font-family: var(--tl-font);
   text-align: start;
   cursor: pointer;
 }
@@ -215,6 +223,7 @@ a {
 }
 
 .preset-name {
+  font-family: var(--tl-font-heading);
   font-size: var(--tl-text-xl);
   font-weight: var(--tl-weight-bold);
 }

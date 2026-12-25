@@ -7,6 +7,8 @@ export const PRESET_LABEL: Record<PresetName, string> = {
   formal: 'Formal',
   classic: 'Classic',
   cyber: 'Cyber',
+  wa: 'Wa',
+  showa: 'Showa',
 };
 
 export const ICON_LABEL: Record<IconVariant, string> = {

@@ -1,6 +1,6 @@
 import type { SoundTheme } from './engine';
 
-export type UiTheme = 'minimal' | 'soft' | 'brutal' | 'formal' | 'classic' | 'cyber';
+export type UiTheme = 'minimal' | 'soft' | 'brutal' | 'formal' | 'classic' | 'cyber' | 'wa' | 'showa';
 export type PresetName = UiTheme;
 
 /** アイコンの描き方。後ろの 4 つは、同じ名前の音色に合わせて描いたセット。 */
@@ -44,6 +44,8 @@ export const PRESETS: Readonly<Record<PresetName, Preset>> = {
   formal: { ui: 'formal', icon: { variant: 'outline', strokeWidth: 1.5 }, sound: 'felt' },
   classic: { ui: 'classic', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'mechanical' },
   cyber: { ui: 'cyber', icon: { variant: 'cyberpunk', strokeWidth: 2 }, sound: 'cyberpunk' },
+  wa: { ui: 'wa', icon: { variant: 'organic', strokeWidth: 2.5 }, sound: 'wa' },
+  showa: { ui: 'showa', icon: { variant: 'duotone', strokeWidth: 2.25 }, sound: 'vintage' },
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];
