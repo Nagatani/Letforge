@@ -120,7 +120,6 @@ describe('add', () => {
   it.each([
     ['未知の部品', ['add', 'buton'], '部品が見つかりません: buton'],
     ['プロトタイプの名前', ['add', 'constructor'], '部品が見つかりません'],
-    ['その形式にない部品', ['add', 'drawer', '--format', 'wc'], 'Web Components 版がない部品です: drawer'],
     ['未知のアイコン', ['add', 'button', '--icons', 'nope'], 'アイコンが見つかりません: nope'],
     ['未知の形式', ['add', 'button', '--format', 'vue'], '--format は'],
     ['未知の指定', ['add', 'button', '--with-music'], '--with-music'],
@@ -170,7 +169,7 @@ describe('list', () => {
     const originals = [...sources.keys()].filter((path) => /^trellislet\/src\/components\/\w+\.tsx$/.test(path));
     expect(components).toHaveLength(originals.length - 2); // Field は部品の内部、IconSetProvider は kit が使う
     for (const { name, formats, icons: related } of components) {
-      expect(formats, name).toEqual(expect.arrayContaining(['react-modules', 'react-layer']));
+      expect(formats, name).toEqual(['react-modules', 'react-layer', 'wc']);
       expect(related.filter((icon) => !known.has(icon)), name).toEqual([]);
     }
   });

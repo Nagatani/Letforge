@@ -3,12 +3,6 @@ import { COMPONENTS, type ComponentName } from '../../kit/src/core/components.ts
 export const FORMATS = ['react-modules', 'react-layer', 'wc'] as const;
 export type Format = (typeof FORMATS)[number];
 
-export const FORMAT_LABEL: Record<Format, string> = {
-  'react-modules': 'React + CSS Modules',
-  'react-layer': 'React + @layer CSS',
-  wc: 'Web Components',
-};
-
 export const COMPONENT_NAMES = Object.keys(COMPONENTS) as ComponentName[];
 
 /** Web Components 版で名前が違うもの。 */

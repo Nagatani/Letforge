@@ -70,12 +70,12 @@ describe('画面', () => {
     expect(document.querySelector('.presets svg')!.getAttribute('stroke')).toBeNull();
   });
 
-  it('コマンドビルダーは、形式にない部品をコマンドに含めない', () => {
+  it('コマンドビルダーは、どの形式でも選んだ部品をすべて含める', () => {
     open('#/builder');
     const command = () => find('.command').textContent;
     expect(command()).toMatch(/tgz add button modal toast --format react-modules --with-sound --with-icons$/);
     click('input[value="wc"]');
-    expect(command()).toMatch(/tgz add button modal --format wc/);
+    expect(command()).toMatch(/tgz add button modal toast --format wc/);
     click('button', '選択を外す');
     expect(command()).toBe('部品かアイコンを選んでください');
   });
