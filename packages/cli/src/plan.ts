@@ -1,7 +1,7 @@
 /** 導入したい内容から、書き出すファイルの一覧を求める純粋関数。 */
 import { COMPONENTS, type ComponentName } from '../../kit/src/core/components.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
-import type { PresetName } from '../../kit/src/core/presets.ts';
+import { PRESETS, type PresetName } from '../../kit/src/core/presets.ts';
 import { elementName, pascal, type Format } from './names.ts';
 
 export type Sources = ReadonlyMap<string, string>;
@@ -16,6 +16,8 @@ export interface Install {
   icons: string[];
   /** 部品の内側のアイコン（矢印や × など）も、描き方に合わせて切り替えるか。 */
   iconSets: boolean;
+  /** 指定プリセットのアイコンセット・効果音テーマだけを含めるか。 */
+  singlePreset?: boolean;
 }
 
 export interface AddRequest {
@@ -97,6 +99,9 @@ function packageEntry(specifier: string, format: Format): string | undefined {
 
 /** アイコンの描き方ごとの原本。線画と Duotone は icons.* に含まれる。 */
 const ICON_SETS = ['modern', 'organic', 'retro', 'cyberpunk', 'wa', 'showa'] as const;
+type IconSetName = (typeof ICON_SETS)[number];
+
+const isIconSet = (variant: string): variant is IconSetName => (ICON_SETS as readonly string[]).includes(variant);
 
 function pick(source: string, block: RegExp, names: readonly string[], nameOf: (raw: string) => string): string[] {
   const blocks = new Map([...source.matchAll(block)].map((match) => [match[1]!, match[0].trimEnd()]));
@@ -107,14 +112,114 @@ function pick(source: string, block: RegExp, names: readonly string[], nameOf: (
   });
 }
 
+function singlePresetSoundEngine(baseSource: string, soundTheme: string): string {
+  return `${baseSource}sounds.setTheme('${soundTheme}');\n`;
+}
+
+function singlePresetSoundThemes(preset: PresetName, soundTheme: string): string {
+  return `// --single-preset により ${preset} の効果音テーマのみを含めている
+import type { SoundId, ThemeName } from '../catalog';
+import type { Recipe } from '../types';
+import { ${soundTheme} } from './${soundTheme}';
+
+export const RECIPES: Readonly<Record<ThemeName, Readonly<Record<SoundId, Recipe>>>> = {
+  ${soundTheme},
+} as unknown as Readonly<Record<ThemeName, Readonly<Record<SoundId, Recipe>>>>;
+`;
+}
+
+function singlePresetSvgSetsIndex(sources: Sources, variant: IconSetName | null): string {
+  const source = sources.get('glyphlet/src/lib/svg/sets/index.ts')!;
+  if (!variant) {
+    return `import type { IconName } from '../icons';
+import { renderIcon, type IconOptions, type IconVariant } from '../render';
+
+export const iconSets = {} as const;
+export type SetName = never;
+export const SET_STROKE: Readonly<Record<string, number>> = {};
+export const SET_SIZE: Readonly<Record<string, number>> = {};
+
+export interface StyledIconOptions extends Omit<IconOptions, 'variant'> {
+  /** 既定値 \`outline\` */
+  variant?: IconVariant | string;
+}
+
+export function renderStyledIcon(name: IconName, options: StyledIconOptions = {}): string {
+  const { variant = 'outline', ...rest } = options;
+  return renderIcon(name, { ...rest, variant: variant === 'duotone' ? 'duotone' : 'outline' });
+}
+`;
+  }
+  const dropImports = ICON_SETS.filter((name) => name !== variant)
+    .map((name) => `import { ${name}Icons } from './${name}';\n`)
+    .reduce((code, line) => code.replace(line, ''), source);
+  const narrowed = dropImports
+    .replace(
+      /export const iconSets = \{[\s\S]*?\} as const;/,
+      `export const iconSets = {\n  ${variant}: ${variant}Icons,\n} as const;`,
+    )
+    .replace(/export const SET_STROKE: Readonly<Record<SetName, number>>/, 'export const SET_STROKE: Readonly<Record<string, number>>')
+    .replace(/export const SET_SIZE: Readonly<Record<SetName, number>>/, 'export const SET_SIZE: Readonly<Record<string, number>>')
+    .replace(/const attributes: Record<SetName,/, 'const attributes: Record<string,')
+    .replace(/variant\?: IconVariant \| SetName;/, 'variant?: IconVariant | string;')
+    .replace(
+      /if \(variant === 'outline' \|\| variant === 'duotone'\) return renderIcon\(name, \{ \.\.\.rest, variant \}\);/,
+      `if (variant === 'outline' || variant === 'duotone' || variant !== '${variant}') return renderIcon(name, { ...rest, variant: variant === 'duotone' ? 'duotone' : 'outline' });`,
+    )
+    .replace(/const body = iconSets\[variant\]\[name\]/, `const body = iconSets[variant][name]`)
+    .replace(
+      /strokeWidth = SET_STROKE\[variant\]/,
+      'strokeWidth = SET_STROKE[variant] ?? 0',
+    )
+    .replace(/attributes\[variant\]\(ink, strokeWidth\)/, 'attributes[variant]!(ink, strokeWidth)');
+  return narrowed;
+}
+
 /** 使うアイコンだけに絞った原本や、不要な機能の空の実装に差し替える。 */
-function overrides(sources: Sources, { format, sound, icons, iconSets }: Install): Map<string, string> {
+function overrides(sources: Sources, { format, preset, sound, icons, iconSets, singlePreset }: Install): Map<string, string> {
   const read = (id: string) => sources.get(id)!;
   const result = new Map<string, string>();
-  if (!sound) result.set('kit/src/core/engine.ts', read('kit/src/core/engine.none.ts'));
+  const targetPreset = PRESETS[preset];
+  const keepSet = singlePreset ? (isIconSet(targetPreset.icon.variant) ? targetPreset.icon.variant : null) : undefined;
+  const activeSets = singlePreset ? (keepSet ? [keepSet] : []) : [...ICON_SETS];
+
+  if (!sound) {
+    result.set('kit/src/core/engine.ts', read('kit/src/core/engine.none.ts'));
+  } else if (singlePreset) {
+    const soundTheme = targetPreset.sound;
+    result.set('kit/src/core/engine.ts', singlePresetSoundEngine(read('kit/src/core/engine.ts'), soundTheme));
+    result.set('plucklet/src/sound-engine/themes/index.ts', singlePresetSoundThemes(preset, soundTheme));
+  }
 
   if (!iconSets) {
     for (const dir of ['react', 'elements']) result.set(`kit/src/${dir}/ui-icons.ts`, read(`kit/src/${dir}/ui-icons.none.ts`));
+  } else if (singlePreset) {
+    if (!keepSet) {
+      for (const dir of ['react', 'elements']) result.set(`kit/src/${dir}/ui-icons.ts`, read(`kit/src/${dir}/ui-icons.none.ts`));
+    } else {
+      result.set(
+        'kit/src/elements/ui-icons.ts',
+        read('kit/src/elements/ui-icons.ts')
+          .replace(/^import \{ (\w+)Icons \} from 'trellislet\/web-components\/icon-sets\/\1';\n/gm, (line, name: string) =>
+            name === keepSet ? line : '',
+          )
+          .replace(
+            /const SETS: Partial<Record<IconVariant, ElementIconSet>> = \{[\s\S]*?\};/,
+            `const SETS: Partial<Record<IconVariant, ElementIconSet>> = {\n  ${keepSet}: ${keepSet}Icons,\n};`,
+          ),
+      );
+      result.set(
+        'kit/src/react/ui-icons.ts',
+        read('kit/src/react/ui-icons.ts')
+          .replace(/^import \{ (\w+)Icons \} from 'trellislet\/react\/icon-sets\/\1';\n/gm, (line, name: string) =>
+            name === keepSet ? line : '',
+          )
+          .replace(
+            /export const uiIcons: Partial<Record<IconVariant, IconSet>> = \{[\s\S]*?\};/,
+            `export const uiIcons: Partial<Record<IconVariant, IconSet>> = {\n  ${keepSet}: ${keepSet}Icons,\n};`,
+          ),
+      );
+    }
   }
 
   if (format === 'wc') {
@@ -133,7 +238,10 @@ ${blocks.join('\n')}
 export type IconName = keyof typeof iconParts;
 `,
     );
-    for (const set of ICON_SETS) {
+    if (singlePreset) {
+      result.set('glyphlet/src/lib/svg/sets/index.ts', singlePresetSvgSetsIndex(sources, keepSet ?? null));
+    }
+    for (const set of activeSets) {
       const id = `glyphlet/src/lib/svg/sets/${set}.ts`;
       const entries = pick(read(id), /^ {2}'([\w-]+)':\n {4}'.*',\n/gm, icons, String);
       result.set(id, `export const ${set}Icons = {\n${entries.join('\n')}\n} as const;\n`);
@@ -171,17 +279,42 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
     pascal,
   );
   result.set('glyphlet/src/lib/react/icons.tsx', `import { createIcon } from './create';\n\n${blocks.join('\n\n')}\n`);
-  for (const set of ICON_SETS) {
+  for (const set of activeSets) {
     const id = `glyphlet/src/lib/react/sets/${set}.tsx`;
     const entries = pick(read(id), /^export const (\w+)Icon = \/\*#__PURE__\*\/ createSetIcon\([\s\S]*?\n\);\n/gm, icons, pascal);
     result.set(id, `import { createSetIcon } from './create';\n\n${entries.join('\n\n')}\n`);
   }
   const switchable = read('glyphlet/src/lib/react/switchable.tsx');
-  const entries = pick(switchable, /^export const (\w+)Icon = \/\*#__PURE__\*\/ createSwitchableIcon\([\s\S]*?\n\}\);\n/gm, icons, pascal);
-  result.set(
-    'glyphlet/src/lib/react/switchable.tsx',
-    `${[...switchable.matchAll(/^import .*\n/gm)].join('')}\n${entries.join('\n\n')}\n`,
-  );
+  if (singlePreset) {
+    result.set(
+      'glyphlet/src/lib/react/sets/create.tsx',
+      read('glyphlet/src/lib/react/sets/create.tsx')
+        .replace(
+          'Record<SetName, Glyph<SetIconProps>>',
+          'Partial<Record<SetName, Glyph<SetIconProps>>>',
+        )
+        .replace(
+          '    const Styled = sets[variant];\n    return <Styled ref={ref} {...props} />;',
+          '    const Styled = sets[variant];\n    return Styled ? <Styled ref={ref} {...props} /> : <Base ref={ref} variant="outline" {...props} />;',
+        ),
+    );
+    const setImports = keepSet ? `import * as ${keepSet} from './sets/${keepSet}';\n` : '';
+    const entries = icons.map((icon) => {
+      const name = `${pascal(icon)}Icon`;
+      const variantLine = keepSet ? `\n  ${keepSet}: ${keepSet}.${name},` : '';
+      return `export const ${name} = /*#__PURE__*/ createSwitchableIcon('${name}', {\n  base: base.${name},${variantLine}\n});`;
+    });
+    result.set(
+      'glyphlet/src/lib/react/switchable.tsx',
+      `import * as base from './icons';\n${setImports}import { createSwitchableIcon } from './sets/create';\n\n${entries.join('\n\n')}\n`,
+    );
+  } else {
+    const entries = pick(switchable, /^export const (\w+)Icon = \/\*#__PURE__\*\/ createSwitchableIcon\([\s\S]*?\n\}\);\n/gm, icons, pascal);
+    result.set(
+      'glyphlet/src/lib/react/switchable.tsx',
+      `${[...switchable.matchAll(/^import .*\n/gm)].join('')}\n${entries.join('\n\n')}\n`,
+    );
+  }
   return result;
 }
 

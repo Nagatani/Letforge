@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.10.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.11.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -18,7 +18,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.10.0.tgz add button modal --w
 | --- | --- |
 | `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
-| `letforge list [components \| icons \| sounds]` | 一覧を表示する（`--json` で JSON） |
+| `letforge list [components \| icons \| sounds]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 
 ### `add` の指定
 
@@ -38,6 +38,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.10.0.tgz add button modal --w
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
 | `--preset minimal \| soft \| brutal \| formal \| classic \| cyber \| wa \| showa` | 最初のテーマ |
+| `--single-preset` | 指定プリセットのアイコンセット・効果音テーマだけを含める（テーマ切り替えを使わない固定運用向け） |
 | `--force` | 編集済みのファイルも上書きする |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
 | `--cwd <フォルダ>` | 対象のプロジェクト |
@@ -87,6 +88,37 @@ letforge.setPreset('brutal');
 
 React 版と同じ部品がすべて使えます。一覧や表のデータは、属性に JSON で書くか、プロパティに配列を代入します。
 
+各部品の props・カスタムイベント・スロット・公開 CSS 変数は `letforge list components --wc`（機械可読な一覧は `--json`）で確認できます。
+
+#### TypeScript の型インポートとイベント
+
+```ts
+import type { TlSlider } from './letforge/web-components/tl-slider';
+import type { TlAlert } from './letforge/web-components/tl-alert';
+
+const slider = document.querySelector<TlSlider>('tl-slider');
+slider?.addEventListener('tl-input', (e) => {
+  console.log((e as CustomEvent<{ value: number }>).detail.value);
+});
+```
+
+- 値入力系（`tl-input` / `tl-slider` / `tl-select` / `tl-tabs` 等）は `tl-input` や `tl-change` で `detail.value` を返します。
+- 真偽値系（`tl-switch` / `tl-checkbox`）は `tl-change` で `detail.checked` を返します。
+- 閉じられる部品（`tl-alert` / `tl-modal` / `tl-drawer`）は `tl-close` を発火し、`preventDefault()` で閉じ操作を取り消せます。
+- `tl-slider` は縦スクロール中の誤操作を防ぐため標準で `touch-action: pan-y;` を持ちます。さらに `thumb-only-touch` 属性を付けると、つまみ付近以外へのタッチでは値を動かしません。
+
+#### 余白などの見た目調整
+
+トークン（`--tl-space-*` など）をページや要素単位で上書きすると、テーマを崩さずモバイル向けに余白を詰められます。
+
+```css
+tl-card {
+  --tl-space-5: 0.875rem;
+}
+```
+
+どの部品がどの `--tl-*` 変数を使っているかは `letforge list components --wc` で確認できます。
+
 TypeScript と CSS を扱えるバンドラー（Vite など）が必要です。CSS Modules 版では `vite/client` の型を有効にしてください。
 
 ## 覚えておくこと
@@ -95,3 +127,4 @@ TypeScript と CSS を扱えるバンドラー（Vite など）が必要です�
 - **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは `--force` を付けます。
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（70 音 × 10 テーマ）。
+- テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。

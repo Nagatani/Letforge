@@ -64,6 +64,40 @@ describe('add', () => {
     expect(read(app, 'kit/react/ui-icons.ts')).toContain('icon-sets/retro');
   });
 
+  it('--single-preset は指定プリセットのアイコンセット・効果音テーマだけをコピーする', () => {
+    const wcSoft = createApp();
+    expect(
+      letforge(wcSoft, 'add', 'button', 'alert', '--format', 'wc', '--with-sound', '--with-icons', '--preset', 'soft', '--single-preset')
+        .code,
+    ).toBe(0);
+    expect(readdirSync(at(wcSoft, 'sound-engine/themes')).sort()).toEqual(['index.ts', 'organic.ts']);
+    expect(existsSync(at(wcSoft, 'icons/sets/retro.ts'))).toBe(false);
+    expect(existsSync(at(wcSoft, 'web-components/icon-sets/retro.ts'))).toBe(false);
+    expect(config(wcSoft)).toMatchObject({ preset: 'soft', singlePreset: true });
+
+    // あとから部品を足しても singlePreset が引き継がれる
+    expect(letforge(wcSoft, 'add', 'switch').code).toBe(0);
+    expect(readdirSync(at(wcSoft, 'sound-engine/themes')).sort()).toEqual(['index.ts', 'organic.ts']);
+
+    const reactBrutal = createApp();
+    expect(
+      letforge(
+        reactBrutal,
+        'add',
+        'button',
+        'alert',
+        '--with-sound',
+        '--with-icons',
+        '--preset',
+        'brutal',
+        '--single-preset',
+      ).code,
+    ).toBe(0);
+    expect(readdirSync(at(reactBrutal, 'sound-engine/themes')).sort()).toEqual(['index.ts', 'retro.ts']);
+    expect(readdirSync(at(reactBrutal, 'icons/sets')).sort()).toEqual(['create.tsx', 'retro.tsx']);
+    expect(readdirSync(at(reactBrutal, 'components/icon-sets')).sort()).toEqual(['retro.tsx']);
+  });
+
   it('あとから足しても、先に入れた部品と配線は残る', () => {
     const app = createApp();
     letforge(app, 'add', 'button', '--with-sound');
@@ -160,6 +194,21 @@ describe('list', () => {
     }
     expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(70);
     expect(list('themes').code).toBe(2);
+  });
+
+  it('--wc で Web Components のタグ・型名・props・イベント・スロット・CSS 変数を表示する', () => {
+    const { code, output } = list('components', '--wc');
+    expect(code).toBe(0);
+    expect(output).toContain('WC: <tl-slider> (TlSlider)');
+    expect(output).toContain('thumbOnlyTouch');
+    expect(output).toContain('tl-input');
+    expect(output).toContain('CSS 変数: --tl-');
+    const json = JSON.parse(list('components', '--json').output) as Array<{ name: string; wc?: { tag: string; className: string; events: string[]; slots: string[]; cssVars: string[] } }>;
+    const alert = json.find((item) => item.name === 'alert');
+    expect(alert?.wc?.tag).toBe('tl-alert');
+    expect(alert?.wc?.className).toBe('TlAlert');
+    expect(alert?.wc?.slots).toEqual(['default', 'action', 'icon']);
+    expect(alert?.wc?.events.some((event) => event.startsWith('tl-close'))).toBe(true);
   });
 
   it('目録の部品とアイコンが、すべて原本に存在する', () => {

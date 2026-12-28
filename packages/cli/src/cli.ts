@@ -29,6 +29,7 @@ init と add
   --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
   --dir <フォルダ>   書き出し先（既定は ${DEFAULT_DIR}）
   --preset <名前>    ${PRESET_NAMES.join(' | ')}（既定は minimal）
+  --single-preset    指定プリセットのアイコンセット・効果音テーマだけを含める
   --force            編集済みのファイルも上書きする
   --dry-run          書き込まずに、対象のファイルだけを表示する
   --cwd <フォルダ>   対象のプロジェクト（既定は今いるフォルダ）
@@ -40,6 +41,7 @@ add
   --all              すべての部品をコピーする
 
 list
+  --wc               Web Components 版の props・イベント・スロット・CSS 変数も表示する
   --json             JSON で出力する
 `;
 
@@ -47,6 +49,7 @@ const COMMON = {
   format: { type: 'string' },
   dir: { type: 'string' },
   preset: { type: 'string' },
+  'single-preset': { type: 'boolean', default: false },
   force: { type: 'boolean', default: false },
   'dry-run': { type: 'boolean', default: false },
   cwd: { type: 'string' },
@@ -76,6 +79,7 @@ interface CommonValues {
   format?: string;
   dir?: string;
   preset?: string;
+  'single-preset'?: boolean;
   cwd?: string;
 }
 
@@ -86,9 +90,14 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
   const format = oneOf<Format>('--format', values.format, FORMATS);
   const preset = oneOf<PresetName>('--preset', values.preset, PRESET_NAMES);
   const dir = values.dir === undefined ? undefined : checkDir(cwd, values.dir);
+  const singlePreset = values['single-preset'] === true;
   const existing = readProject(cwd);
   if (!existing) {
-    return { cwd, project: createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal'), isNew: true };
+    return {
+      cwd,
+      project: createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal', singlePreset),
+      isNew: true,
+    };
   }
   checkIcons(existing.icons);
   if (format && format !== existing.format) {
@@ -99,7 +108,15 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
   if (dir && dir !== existing.dir) {
     throw new UsageError(`書き出し先は ${existing.dir} に決まっています（${CONFIG_FILE}）`);
   }
-  return { cwd, project: { ...existing, preset: preset ?? existing.preset }, isNew: false };
+  return {
+    cwd,
+    project: {
+      ...existing,
+      preset: preset ?? existing.preset,
+      singlePreset: singlePreset || existing.singlePreset === true,
+    },
+    isNew: false,
+  };
 }
 
 export interface Output {
@@ -180,9 +197,20 @@ function add(args: string[], output: Output): number {
   report(output, next, result, dryRun);
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
-    if (next.format !== 'wc' && components.length > 0) {
-      const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'ToastProvider, useToast' : pascal(name)));
-      output.log(`使う場所で読み込めます:\n\n  import { ${names.join(', ')} } from '${importPath(next)}';\n`);
+    if (components.length > 0) {
+      if (next.format === 'wc') {
+        const first = components[0]!;
+        const tag = componentName(first);
+        const wcInfo = tag ? describe(sources).components.find((item) => item.name === tag)?.wc : undefined;
+        if (wcInfo) {
+          output.log(
+            `TypeScript で型を使う場合は次のように読み込めます:\n\n  import type { ${wcInfo.className} } from '${importPath(next)}/web-components/${wcInfo.tag}';\n`,
+          );
+        }
+      } else {
+        const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'ToastProvider, useToast' : pascal(name)));
+        output.log(`使う場所で読み込めます:\n\n  import { ${names.join(', ')} } from '${importPath(next)}';\n`);
+      }
     }
   }
   return result.kept.length > 0 ? 1 : 0;
@@ -195,7 +223,10 @@ function pad(text: string, width: number): string {
 }
 
 function list(args: string[], { log }: Output): number {
-  const { values, positionals } = parse(args, { json: { type: 'boolean', default: false } });
+  const { values, positionals } = parse(args, {
+    json: { type: 'boolean', default: false },
+    wc: { type: 'boolean', default: false },
+  });
   const kinds = ['components', 'icons', 'sounds'] as const;
   const kind = oneOf('種類', positionals[0], kinds);
   const catalog = describe(readSources());
@@ -205,10 +236,21 @@ function list(args: string[], { log }: Output): number {
   }
   if (!kind || kind === 'components') {
     log(`部品（${catalog.components.length}）\n`);
-    for (const { name, label, sounds, icons } of catalog.components) {
+    for (const { name, label, sounds, icons, wc } of catalog.components) {
       log(`  ${pad(name, 18)}${label}`);
       if (sounds.length > 0) log(`  ${' '.repeat(18)}音: ${sounds.join(', ')}`);
       if (icons.length > 0) log(`  ${' '.repeat(18)}アイコン: ${icons.join(', ')}`);
+      if (wc && values.wc) {
+        log(`  ${' '.repeat(18)}WC: <${wc.tag}> (${wc.className})`);
+        if (wc.props.length > 0) log(`  ${' '.repeat(18)}props: ${wc.props.join(', ')}`);
+        if (wc.events.length > 0) log(`  ${' '.repeat(18)}イベント: ${wc.events.join(' | ')}`);
+        if (wc.slots.length > 0) log(`  ${' '.repeat(18)}スロット: ${wc.slots.join(', ')}`);
+        if (wc.cssVars.length > 0) log(`  ${' '.repeat(18)}CSS 変数: ${wc.cssVars.join(', ')}`);
+      } else if (wc) {
+        const parts = [`<${wc.tag}>`, wc.className];
+        if (wc.events.length > 0) parts.push(`イベント: ${wc.events.map((e) => e.split(' ')[0]).join(', ')}`);
+        log(`  ${' '.repeat(18)}WC: ${parts.join(' / ')}`);
+      }
     }
     log('');
   }

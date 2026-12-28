@@ -50,10 +50,64 @@ export function componentPath(name: (typeof COMPONENT_NAMES)[number], format: Fo
   return `trellislet/src/${format === 'react-layer' ? 'react-layer' : 'components'}/${pascal(name)}.tsx`;
 }
 
+export interface WcSpec {
+  tag: string;
+  className: string;
+  props: string[];
+  events: string[];
+  slots: string[];
+  cssVars: string[];
+}
+
 export interface Catalog {
-  components: Array<{ name: string; label: string; formats: Format[]; sounds: string[]; icons: string[] }>;
+  components: Array<{
+    name: string;
+    label: string;
+    formats: Format[];
+    sounds: string[];
+    icons: string[];
+    wc?: WcSpec;
+  }>;
   icons: Array<{ name: string; label: string; category: string }>;
   sounds: Array<{ name: string; label: string; category: string }>;
+}
+
+const camelToKebab = (text: string) => text.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+
+function extractWcSpec(tag: string, source: string): WcSpec {
+  const expectedClass = pascal(tag);
+  const classMatch =
+    source.match(new RegExp(`export class (${expectedClass})\\b`)) ??
+    source.match(/export class (Tl\w+)\b/);
+  const className = classMatch?.[1] ?? expectedClass;
+
+  // 該当クラスの本体以降を対象にする（複数クラス定義があるファイル対応）
+  const classBody = classMatch?.index !== undefined ? source.slice(classMatch.index) : source;
+  const propsBlock = classBody.match(/static override props = \{([\s\S]*?)\};/)?.[1] ?? '';
+  const props = [...propsBlock.matchAll(/^\s*(\w+)\s*:/gm)].map((match) => match[1]!);
+
+  // this.emit('tl-xxx', { ... }) と JSDoc の イベント： 行からイベントを収集
+  const emitMap = new Map<string, string>();
+  for (const match of classBody.matchAll(/this\.emit\('([^']+)'(?:,\s*(\{[^}]*\}|[^,)]+))?/g)) {
+    const event = match[1]!;
+    const detail = match[2]?.trim();
+    if (!emitMap.has(event)) emitMap.set(event, detail && detail !== '{}' ? detail : '');
+  }
+  const eventNote = source.match(/イベント：([^\n*]+)/)?.[1] ?? '';
+  for (const match of eventNote.matchAll(/`(tl-[\w-]+)`/g)) {
+    const event = match[1]!;
+    if (!emitMap.has(event)) emitMap.set(event, '');
+  }
+  const events = [...emitMap.entries()].map(([name, detail]) => (detail ? `${name} ${detail}` : name));
+
+  const slots = [
+    ...new Set([...classBody.matchAll(/<slot(?:\s+name="([^"]+)")?/g)].map((match) => match[1] ?? 'default')),
+  ].sort((a, b) => (a === 'default' ? -1 : b === 'default' ? 1 : a.localeCompare(b)));
+
+  const stylesBlock = source.match(/const styles = \/\* css \*\/ `([\s\S]*?)`;/)?.[1] ?? '';
+  const cssVars = [...new Set([...stylesBlock.matchAll(/var\((--tl-[\w-]+)/g)].map((match) => match[1]!))].sort();
+
+  return { tag, className, props, events, slots, cssVars };
 }
 
 /** 一覧表示とコマンドビルダーに使う、部品・アイコン・効果音の目録。 */
@@ -61,12 +115,15 @@ export function describe(sources: Sources): Catalog {
   return {
     components: COMPONENT_NAMES.map((name) => {
       const { label, events, roles, related } = COMPONENTS[name];
+      const wcPath = componentPath(name, 'wc');
+      const wcSource = sources.get(wcPath);
       return {
         name,
         label,
         formats: FORMATS.filter((format) => sources.has(componentPath(name, format))),
         sounds: [...new Set(events.map((event) => SOUND_EVENTS[event]))],
         icons: [...new Set([...roles.map((role) => ICON_ROLES[role]), ...related])],
+        ...(wcSource ? { wc: extractWcSpec(elementName(name), wcSource) } : {}),
       };
     }),
     icons: iconCatalog.map(({ name, label, category }) => ({ name, label, category })),
@@ -77,3 +134,5 @@ export function describe(sources: Sources): Catalog {
     })),
   };
 }
+
+export { camelToKebab };

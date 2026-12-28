@@ -54,6 +54,15 @@ describe('型検査', () => {
     expect(await check(app)).toEqual({ code: 0, output: '' });
   });
 
+  it('--single-preset（wc/react-modules × soft/brutal）も型検査が通る', async () => {
+    for (const [format, preset] of [['wc', 'soft'], ['wc', 'brutal'], ['react-modules', 'soft'], ['react-modules', 'brutal']] as const) {
+      const app = createApp();
+      expect(letforge(app, 'add', '--all', '--format', format, '--with-sound', '--with-icons', '--preset', preset, '--single-preset').code).toBe(0);
+      writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(TSCONFIG));
+      expect(await check(app), `${format} ${preset}`).toEqual({ code: 0, output: '' });
+    }
+  });
+
   it('型の誤りがあれば検出できる', async () => {
     const app = createApp();
     letforge(app, 'add', 'button');
@@ -164,5 +173,16 @@ console.log(Button, TrashIcon);`,
     const code = await bundle(app, `import './letforge/theme/tokens.css';\nimport './letforge';`);
     expect(code).toContain('tl-switch');
     expect(code).not.toContain('createOscillator');
+  });
+
+  it('--single-preset（soft）の wc ビルドで、他の音色テーマやアイコンセットを含めない', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', 'switch', 'alert', '--format', 'wc', '--with-sound', '--with-icons', '--preset', 'soft', '--single-preset');
+    const code = await bundle(app, `import './letforge/theme/tokens.css';\nimport './letforge';`);
+    expect(code).toContain('tl-switch');
+    expect(code).toContain('createOscillator');
+    expect(code).not.toContain('cyberpunkIcons');
+    expect(code).not.toContain('retroIcons');
+    expect(code).not.toContain('showaIcons');
   });
 });
