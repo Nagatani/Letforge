@@ -81,6 +81,7 @@ src/elements/   startLetforge()、<lf-icon>
 上書きを残したまま変えるときは `update({ preset })` を使う。
 
 文字の大きさ（`textSize`）は読みやすさの設定なので、明るさや音量と同じくプリセットに含めない。`data-text-size` として反映する。
+部品の中の文字は `--tl-text-md`（14px）を基準とし、文章の既定は `--tl-text-body`（`--tl-text-lg` = 16px）とする。`--tl-text-2xs`（11px）と `--tl-text-xs`（12px）は `sm` 倍率時でも下限を下回らないようにクランプする。
 
 ### 1 つの操作に 1 つの音
 
