@@ -1,6 +1,6 @@
 import { Icon, IconButton, Select, useLetforge } from '@letforge/kit/react';
 import { PRESET_NAMES, type PresetName } from '@letforge/kit';
-import { BellIcon, BellOffIcon, MoonIcon, SunIcon } from 'glyphlet/react/switchable';
+import { MoonIcon, SunIcon, Volume2Icon, VolumeXIcon } from 'glyphlet/react/switchable';
 import { useEffect, type ReactNode } from 'react';
 import { PRESET_LABEL } from './lib/labels';
 import { useRoute } from './lib/useRoute';
@@ -62,7 +62,7 @@ export function App() {
           />
           <IconButton
             label={muted ? '音を鳴らす' : '音を消す'}
-            icon={<Icon of={muted ? BellOffIcon : BellIcon} />}
+            icon={<Icon of={muted ? VolumeXIcon : Volume2Icon} />}
             sound="toggleOn"
             onClick={toggleMute}
           />

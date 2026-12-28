@@ -7,7 +7,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | 役割 | ライブラリ | 内容 |
 | --- | --- | --- |
 | UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 59 種の部品を React と Web Components で（8 テーマ） |
-| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 108 種 × 8 種の描き方、イラスト 10 種 |
+| アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 111 種 × 8 種の描き方、イラスト 10 種 |
 | 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 70 音 × 10 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
