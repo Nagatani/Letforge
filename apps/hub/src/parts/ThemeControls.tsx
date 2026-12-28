@@ -43,7 +43,7 @@ export function ThemeControls() {
         onValueChange={(value) => update({ icon: { variant: value as typeof icon.variant } })}
       />
       <Slider
-        label="アイコンの線幅"
+        label="アイコンの線幅（Glyphlet）"
         min={1}
         max={3}
         step={0.25}

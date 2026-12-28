@@ -15,7 +15,7 @@ export interface IconStyleProps extends SvgProps {
   title?: string;
 }
 
-/** `glyphlet/react/switchable` のアイコンは 6 種の描き方すべて、`glyphlet/react` のものは線画と Duotone に対応する。 */
+/** `glyphlet/react/switchable` のアイコンは 8 種の描き方すべて、`glyphlet/react` のものは線画と Duotone に対応する。 */
 export type IconComponent = ComponentType<Omit<IconStyleProps, 'variant'> & { variant?: 'outline' | 'duotone' }>;
 export type IconSet = Partial<Record<IconRole, IconComponent>>;
 

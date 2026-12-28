@@ -23,7 +23,12 @@ export function IconSetCards() {
         >
           <span className="icon-samples">
             {SAMPLES.map((Glyph, index) => (
-              <Glyph key={index} size={fitIcon(variant, 24)} variant={variant} strokeWidth={VARIANT_STROKE[variant] ?? 2} />
+              <Glyph
+                key={index}
+                size={fitIcon(variant, 24)}
+                variant={variant}
+                strokeWidth={VARIANT_STROKE[variant] ?? icon.strokeWidth}
+              />
             ))}
           </span>
           {ICON_LABEL[variant]}
