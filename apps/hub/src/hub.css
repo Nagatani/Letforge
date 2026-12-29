@@ -185,12 +185,14 @@ a {
 }
 
 .preset-card:hover {
+  border-color: var(--tl-border-strong);
   box-shadow: var(--tl-shadow-md);
 }
 
+/* 選択中は枠、フォーカスは外側の線。両方が重なっても見分けられるようにする */
 .preset-card[aria-pressed='true'] {
-  outline: var(--tl-focus-width) solid var(--tl-accent);
-  outline-offset: 2px;
+  border-color: var(--tl-accent);
+  box-shadow: inset 0 0 0 max(1px, var(--tl-border-width)) var(--tl-accent), var(--tl-shadow-sm);
 }
 
 .preset-card:focus-visible {
@@ -528,7 +530,7 @@ a {
   gap: var(--tl-space-3);
   padding: var(--tl-space-4);
   border: var(--tl-border-width) solid var(--tl-border);
-  border-radius: var(--tl-radius-md);
+  border-radius: var(--tl-radius-lg);
   background: var(--tl-surface);
   color: var(--tl-text);
   font: inherit;
@@ -541,8 +543,8 @@ a {
 }
 
 .icon-card[aria-pressed='true'] {
-  outline: var(--tl-focus-width) solid var(--tl-accent);
-  outline-offset: 2px;
+  border-color: var(--tl-accent);
+  box-shadow: inset 0 0 0 max(1px, var(--tl-border-width)) var(--tl-accent);
 }
 
 .icon-card:focus-visible {
