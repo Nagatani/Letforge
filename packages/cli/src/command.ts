@@ -14,12 +14,14 @@ export interface AddOptions {
   motion?: boolean;
   /** 画面の校正パネルを含めるか。 */
   inspector?: boolean;
+  /** コピーする画面のひな形の名前。 */
+  templates?: readonly string[];
 }
 
 /** `add` コマンドを組み立てる。`runner` は `npx <URL>` など、CLI を呼び出す部分。 */
 export function buildAddCommand(
   runner: string,
-  { components, format, sound, icons, extraIcons = [], animations = [], motion = false, inspector = false }: AddOptions,
+  { components, format, sound, icons, extraIcons = [], animations = [], motion = false, inspector = false, templates = [] }: AddOptions,
 ): string {
   return [
     runner,
@@ -32,6 +34,7 @@ export function buildAddCommand(
     animations.length > 0 && `--animations ${animations.join(',')}`,
     motion && '--with-motion',
     inspector && '--with-inspector',
+    templates.length > 0 && `--templates ${templates.join(',')}`,
   ]
     .filter(Boolean)
     .join(' ');

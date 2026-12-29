@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.17.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -18,7 +18,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.17.0.tgz add button modal --w
 | --- | --- |
 | `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
-| `letforge list [components \| icons \| sounds \| animations \| motions \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
+| `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 | `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--json`） |
 | `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
 
@@ -35,6 +35,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.17.0.tgz add button modal --w
 | `--animations loader-ring,typing` | CSS アニメーションの絵を名前で追加する |
 | `--with-motion` | 要素を動かすプリセット（45 種）と、React では `Motion` `Presence` をコピーする。`--with-sound` と一緒なら、動きに合う音も付けられる |
 | `--with-inspector` | 画面の校正パネルをコピーする（開発中だけ読み込む） |
+| `--templates list,form` | 画面のひな形と、それが使う部品をコピーする（React のみ） |
 | `--all` | すべての部品をコピーする |
 
 ### `init` と `add` に共通の指定
@@ -72,6 +73,26 @@ function DeleteButton() {
 ```
 
 `theme/base.css` も読み込むと、`body` や `h1`〜`h6` などの素の HTML に、テーマに合った既定の書体と大きさが付きます（任意）。文字の大きさは `update({ textSize: 'lg' })` で変えられ、部品の高さも連動します（`sm` / `md` / `lg` / `xl`）。
+
+### 画面のひな形から始める
+
+```sh
+npx https://nagatani.github.io/Letforge/letforge.tgz add --templates list,form
+```
+
+`login`（ログイン）、`list`（一覧）、`detail`（詳細）、`form`（入力と確認）、`settings`（設定）、`dashboard`（ダッシュボード）があります。[Trellislet](https://nagatani.github.io/Trellislet/#/templates/list) で、失敗したときなどの状態も含めて試せます。
+
+書き出し先の隣（既定なら `src/screens/`）に置きます。使うときは `ToastProvider` で囲み、見本のデータと処理を props で渡すか、ファイルを直接書き換えてください。
+
+```tsx
+<ToastProvider>
+  <ListScreen load={fetchMembers} remove={removeMember} restore={restoreMember} />
+</ToastProvider>
+```
+
+`load` には、描画のたびに作り直さない関数を渡します（コンポーネントの外に置くか、`useCallback` で包む）。
+
+ひな形は、置いた後は自分のファイルです。部品を足しても書き換えません。同じ名前をもう一度指定したときも、`--force` がなければ残します。
 
 ### 押せる範囲をタッチ向けに広げる
 

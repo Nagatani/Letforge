@@ -32,17 +32,21 @@ export function BuilderPage() {
   const [motion, setMotion] = useState(false);
   const [inspector, setInspector] = useState(false);
   const [animations, setAnimations] = useState<string[]>([]);
+  const [templates, setTemplates] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [runner, setRunner] = useState('npx');
   const { play } = useSound();
   const { toast } = useToast();
 
-  const chosen = catalog.components.filter(({ name }) => selected.includes(name));
+  // ひな形は React 版だけ。形式を戻したときのために、選択は残しておく
+  const screens = format === 'wc' ? [] : catalog.templates.filter(({ name }) => templates.includes(name));
+  const required = screens.flatMap((item) => item.components);
+  const chosen = catalog.components.filter(({ name }) => selected.includes(name) || required.includes(name));
   const sounds = sound ? unique(chosen.flatMap((item) => item.sounds)) : [];
   const related = icons ? unique(chosen.flatMap((item) => item.icons)) : [];
-  const ready = chosen.length > 0 || extraIcons.length > 0 || animations.length > 0 || motion || inspector;
+  const ready = chosen.length > 0 || extraIcons.length > 0 || animations.length > 0 || motion || inspector || screens.length > 0;
   const command = buildAddCommand(RUNNERS.find(({ value }) => value === runner)!.command, {
-    components: chosen.map(({ name }) => name),
+    components: chosen.filter(({ name }) => selected.includes(name)).map(({ name }) => name),
     format,
     sound,
     icons,
@@ -50,6 +54,7 @@ export function BuilderPage() {
     animations,
     motion,
     inspector,
+    templates: screens.map(({ name }) => name),
   });
 
   const word = query.trim().toLowerCase();
@@ -146,6 +151,34 @@ export function BuilderPage() {
           </fieldset>
 
           <fieldset className="group">
+            <legend>画面のひな形</legend>
+            <p className="hint">
+              {format === 'wc' ? (
+                'React 版だけにあります。出力形式を React にすると選べます。'
+              ) : (
+                <>
+                  使う部品も一緒に入ります（<a href="https://nagatani.github.io/Trellislet/#/templates/list">Trellislet で実物を試せます</a>）
+                </>
+              )}
+            </p>
+            <div className="picker">
+              {catalog.templates.map(({ name, label }) => (
+                <Checkbox
+                  key={name}
+                  disabled={format === 'wc'}
+                  label={
+                    <>
+                      {label} <code>{name}</code>
+                    </>
+                  }
+                  checked={templates.includes(name)}
+                  onCheckedChange={(checked) => setTemplates((prev) => (checked ? [...prev, name] : prev.filter((other) => other !== name)))}
+                />
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="group">
             <legend>開発用の道具</legend>
             <Switch
               label="画面の校正パネルを付ける"
@@ -202,7 +235,7 @@ export function BuilderPage() {
                       <span>{part}</span>
                     </Fragment>
                   ))
-                : '部品・アイコン・動きのどれかを選んでください'}
+                : '部品・画面のひな形・アイコン・動きのどれかを選んでください'}
             </code>
           </pre>
           <Button fullWidth disabled={!ready} sound={false} leadingIcon={<Icon of={CopyIcon} />} onClick={copy}>
@@ -243,6 +276,8 @@ export function BuilderPage() {
                 'なし'
               )}
             </dd>
+            <dt>画面のひな形</dt>
+            <dd>{screens.map(({ label }) => label).join('、') || 'なし'}</dd>
             <dt>開発用の道具</dt>
             <dd>{inspector ? '画面の校正パネル' : 'なし'}</dd>
             <dt>動き</dt>

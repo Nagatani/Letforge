@@ -234,6 +234,48 @@ describe('add', () => {
   });
 });
 
+describe('ひな形', () => {
+  it('使う部品と一緒に、書き出し先の隣へ置く', () => {
+    const app = createApp();
+    const { code, output } = letforge(app, 'add', '--templates', 'login', '--with-sound');
+    expect(code).toBe(0);
+    expect(output).toContain("import { LoginScreen } from './screens/LoginScreen';");
+    const screen = readFileSync(join(app, 'src/screens/LoginScreen.tsx'), 'utf8');
+    expect(screen).toContain("from '../letforge'");
+    expect(existsSync(join(app, 'src/screens/ListScreen.tsx'))).toBe(false);
+    expect(Object.keys(config(app).components)).toContain('text-input');
+    expect(JSON.stringify(config(app))).not.toContain('Screen');
+  });
+
+  it('置いた後は利用者のファイルとして扱い、--force がなければ上書きしない', () => {
+    const app = createApp();
+    letforge(app, 'add', '--templates', 'login');
+    const screen = join(app, 'src/screens/LoginScreen.tsx');
+    const css = join(app, 'src/screens/screens.css');
+    writeFileSync(screen, '// 自分の画面\n');
+    writeFileSync(css, '/* 自分の配置 */\n');
+    // ほかの部品を足しても、画面には触れない
+    expect(letforge(app, 'add', 'badge').code).toBe(0);
+    expect(letforge(app, 'add', '--templates', 'list').code).toBe(0);
+    const again = letforge(app, 'add', '--templates', 'login');
+    expect([again.code, readFileSync(screen, 'utf8')]).toEqual([1, '// 自分の画面\n']);
+    expect(again.output).toContain('既にあるため残しました: src/screens/LoginScreen.tsx');
+    expect(letforge(app, 'add', '--templates', 'login', '--force').code).toBe(0);
+    expect(readFileSync(screen, 'utf8')).toContain('LoginScreen');
+    expect(readFileSync(css, 'utf8')).toBe('/* 自分の配置 */\n');
+  });
+
+  it('--dry-run、Web Components、名前の誤り', () => {
+    const app = createApp();
+    expect(letforge(app, 'add', '--templates', 'login', '--dry-run').output).toContain('src/screens/LoginScreen.tsx');
+    expect(existsSync(join(app, 'src'))).toBe(false);
+    expect(letforge(app, 'add', '--templates', 'logn').output).toContain('使える名前: login, list');
+    const wc = letforge(app, 'add', '--templates', 'login', '--format', 'wc');
+    expect([wc.code, existsSync(join(app, 'src'))]).toEqual([2, false]);
+    expect(wc.output).toContain('React 版だけ');
+  });
+});
+
 describe('list', () => {
   const list = (...args: string[]) => {
     const lines: string[] = [];
@@ -288,12 +330,12 @@ describe('コマンドビルダー', () => {
   it('組み立てたコマンドを解釈すると、元の指定に戻る', () => {
     for (const format of FORMATS) {
       for (const [sound, icons] of [[false, false], [true, false], [false, true], [true, true]] as const) {
-        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [], animations: sound ? ['loader-ring'] : [], motion: icons, inspector: sound };
+        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [], animations: sound ? ['loader-ring'] : [], motion: icons, inspector: sound, templates: icons ? ['list', 'form'] : [] };
         const command = buildAddCommand('letforge', options);
-        const { values, request } = parseAdd(command.split(' ').slice(2));
+        const { values, request, templates } = parseAdd(command.split(' ').slice(2));
         expect(values.format).toBe(format);
         const { format: _, ...expected } = options;
-        expect(request).toEqual(expected);
+        expect({ ...request, templates }).toEqual(expected);
       }
     }
   });
