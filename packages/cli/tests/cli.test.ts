@@ -55,6 +55,34 @@ describe('add', () => {
     expect(existsSync(at(app, 'sound-engine'))).toBe(false);
   });
 
+  it.each(['react-modules', 'wc'])('%s：アニメーションは選んだ絵だけ、動きは本体だけをコピーする', (format) => {
+    const app = createApp();
+    expect(letforge(app, 'add', '--animations', 'loader-ring,typing', '--with-motion', '--format', format).code).toBe(0);
+    const files = readdirSync(at(app, 'icons'), { recursive: true, encoding: 'utf8' }).filter((name) => /\.tsx?$/.test(name)).sort();
+    const code = read(app, format === 'wc' ? 'icons/animations/data.ts' : 'icons/animations.tsx');
+    // アイコンやイラストの本体は付いてこない
+    expect(files).toEqual(format === 'wc' ? ['animations/data.ts', 'animations/index.ts', 'wrap.ts'] : ['animations.tsx', 'create-animation.tsx', 'create.tsx']);
+    expect(code).toContain('gl-loader-ring');
+    expect(code).toContain('gl-typing');
+    expect(code).not.toContain('gl-uploading');
+    expect(existsSync(at(app, 'motion/animate.ts'))).toBe(true);
+    expect(existsSync(at(app, 'motion/react.tsx'))).toBe(format !== 'wc');
+    // あとから部品を足しても外れない
+    letforge(app, 'add', 'button');
+    expect(config(app)).toMatchObject({ animations: ['loader-ring', 'typing'], motion: true });
+    expect(read(app, 'index.ts')).toContain("export * from './motion/index';");
+  });
+
+  it('animations と motion のない、以前の letforge.json も読める', () => {
+    const app = createApp();
+    letforge(app, 'init');
+    const { animations, motion, ...old } = config(app);
+    expect([animations, motion]).toEqual([[], false]);
+    writeFileSync(join(app, 'letforge.json'), JSON.stringify(old));
+    expect(letforge(app, 'add', 'button').code).toBe(0);
+    expect(existsSync(at(app, 'motion'))).toBe(false);
+  });
+
   it('--with-icons は、関連アイコンのない部品でも、内側のアイコンを切り替えられるようにする', () => {
     const app = createApp();
     letforge(app, 'add', 'ledger-table', 'menu', '--with-icons');
@@ -180,6 +208,7 @@ describe('add', () => {
     ['未知の部品', ['add', 'buton'], '部品が見つかりません: buton'],
     ['プロトタイプの名前', ['add', 'constructor'], '部品が見つかりません'],
     ['未知のアイコン', ['add', 'button', '--icons', 'nope'], 'アイコンが見つかりません: nope'],
+    ['未知のアニメーション', ['add', '--animations', 'nope'], 'アニメーションが見つかりません: nope'],
     ['未知の形式', ['add', 'button', '--format', 'vue'], '--format は'],
     ['未知の指定', ['add', 'button', '--with-music'], '--with-music'],
     ['部品なし', ['add'], '部品を指定してください'],
@@ -197,7 +226,7 @@ describe('add', () => {
     letforge(app, 'init');
     expect(letforge(app, 'add', 'button', '--format', 'wc').code).toBe(2);
     const valid = config(app);
-    for (const patch of [{ dir: '../..' }, { icons: ['nope'] }, { components: { nope: {} } }, null]) {
+    for (const patch of [{ dir: '../..' }, { icons: ['nope'] }, { animations: ['nope'] }, { animations: 'x' }, { components: { nope: {} } }, null]) {
       const broken = patch ? JSON.stringify({ ...valid, ...patch }) : '{';
       writeFileSync(join(app, 'letforge.json'), broken);
       expect(letforge(app, 'add', 'button').code, broken).toBe(2);
@@ -214,7 +243,7 @@ describe('list', () => {
 
   it('部品・アイコン・効果音を表示する', () => {
     const { output } = list();
-    for (const text of ['部品（59）', 'アイコン（298）', '効果音（70）', 'data-table', 'check-circle', 'toggleOn']) {
+    for (const text of ['部品（59）', 'アイコン（298）', '効果音（70）', 'アニメーション（22）', '動きのプリセット（45）', 'data-table', 'check-circle', 'toggleOn']) {
       expect(output).toContain(text);
     }
     expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(70);
@@ -259,11 +288,12 @@ describe('コマンドビルダー', () => {
   it('組み立てたコマンドを解釈すると、元の指定に戻る', () => {
     for (const format of FORMATS) {
       for (const [sound, icons] of [[false, false], [true, false], [false, true], [true, true]] as const) {
-        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [] };
+        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [], animations: sound ? ['loader-ring'] : [], motion: icons };
         const command = buildAddCommand('letforge', options);
         const { values, request } = parseAdd(command.split(' ').slice(2));
         expect(values.format).toBe(format);
-        expect(request).toEqual({ components: options.components, sound, icons, extraIcons: options.extraIcons });
+        const { format: _, ...expected } = options;
+        expect(request).toEqual(expected);
       }
     }
   });

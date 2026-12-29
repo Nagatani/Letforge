@@ -8,12 +8,16 @@ export interface AddOptions {
   icons: boolean;
   /** 追加でコピーするアイコンの名前。 */
   extraIcons?: readonly string[];
+  /** コピーするアニメーションの名前。 */
+  animations?: readonly string[];
+  /** 要素を動かすプリセットを含めるか。 */
+  motion?: boolean;
 }
 
 /** `add` コマンドを組み立てる。`runner` は `npx <URL>` など、CLI を呼び出す部分。 */
 export function buildAddCommand(
   runner: string,
-  { components, format, sound, icons, extraIcons = [] }: AddOptions,
+  { components, format, sound, icons, extraIcons = [], animations = [], motion = false }: AddOptions,
 ): string {
   return [
     runner,
@@ -23,6 +27,8 @@ export function buildAddCommand(
     sound && '--with-sound',
     icons && '--with-icons',
     extraIcons.length > 0 && `--icons ${extraIcons.join(',')}`,
+    animations.length > 0 && `--animations ${animations.join(',')}`,
+    motion && '--with-motion',
   ]
     .filter(Boolean)
     .join(' ');

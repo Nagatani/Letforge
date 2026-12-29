@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.13.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.14.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -18,7 +18,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.13.0.tgz add button modal --w
 | --- | --- |
 | `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
-| `letforge list [components \| icons \| sounds]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
+| `letforge list [components \| icons \| sounds \| animations \| motions]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 
 ### `add` の指定
 
@@ -30,6 +30,8 @@ npx https://nagatani.github.io/Letforge/letforge-0.13.0.tgz add button modal --w
 | `--with-sound` | 効果音をコピーし、部品の操作に配線する |
 | `--with-icons` | 関連するアイコンをコピーし、部品に組み込む |
 | `--icons trash,bell` | アイコンを名前で追加する |
+| `--animations loader-ring,typing` | CSS アニメーションの絵を名前で追加する |
+| `--with-motion` | 要素を動かすプリセット（45 種）と、React では `Motion` `Presence` をコピーする |
 | `--all` | すべての部品をコピーする |
 
 ### `init` と `add` に共通の指定
@@ -67,6 +69,21 @@ function DeleteButton() {
 ```
 
 `theme/base.css` も読み込むと、`body` や `h1`〜`h6` などの素の HTML に、テーマに合った既定の書体と大きさが付きます（任意）。文字の大きさは `update({ textSize: 'lg' })` で変えられ、部品の高さも連動します（`sm` / `md` / `lg` / `xl`）。
+
+### 動きを付ける
+
+`--with-motion` を付けると、登場や退場の動きを加えられます。緩急は[カタログ](https://nagatani.github.io/Glyphlet/)の「動き」で試せます。
+
+```tsx
+import { animate, LoaderRingAnimation, Presence, spring } from './letforge';
+
+<Presence show={open} enter="fade-up" exit="fade-out-down">…</Presence>
+<LoaderRingAnimation size={18} />
+
+animate(badge, 'zoom-in', { easing: spring({ bounce: 0.5 }) });
+```
+
+Web Components 版では `animate()` と `renderAnimation()` を使います。指定の一覧は [Glyphlet の README](https://github.com/Nagatani/Glyphlet#動きのプリセット) にあります。
 
 ### Web Components
 

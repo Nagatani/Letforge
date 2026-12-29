@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
-import { iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
+import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { COMPONENT_NAMES, componentName, FORMATS, pascal, type Format } from './names.ts';
 import { merge, plan, type AddRequest } from './plan.ts';
@@ -23,7 +23,7 @@ const HELP = `letforge — UI・アイコン・効果音を、必要な分だけ
 使い方
   letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
   letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
-  letforge list [種類]             一覧を表示する。種類: components / icons / sounds
+  letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions
 
 init と add
   --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
@@ -38,6 +38,9 @@ add
   --with-sound       効果音をコピーし、部品の操作に配線する
   --with-icons       関連するアイコンをコピーし、部品に組み込む
   --icons <名前,...> アイコンを名前で追加する。部品を指定せずに使ってもよい
+  --animations <名前,...>
+                     CSS アニメーションの絵（読み込み中など）を名前で追加する
+  --with-motion      要素を動かすプリセットと、その部品をコピーする
   --all              すべての部品をコピーする
 
 list
@@ -68,12 +71,17 @@ function oneOf<T extends string>(name: string, value: string | undefined, allowe
   throw new UsageError(`${name} は ${allowed.join(' / ')} のどれかを指定してください: ${value}`);
 }
 
-function checkIcons(names: readonly string[]) {
-  const unknown = names.filter((name) => !iconCatalog.some((icon) => icon.name === name));
-  if (unknown.length > 0) {
-    throw new UsageError(`アイコンが見つかりません: ${unknown.join(', ')}\n一覧: letforge list icons`);
+function checkAssets({ icons, animations }: { icons: readonly string[]; animations: readonly string[] }) {
+  for (const [kind, label, names, catalog] of [
+    ['icons', 'アイコン', icons, iconCatalog],
+    ['animations', 'アニメーション', animations, animationCatalog],
+  ] as const) {
+    const unknown = names.filter((name) => !catalog.some((item) => item.name === name));
+    if (unknown.length > 0) throw new UsageError(`${label}が見つかりません: ${unknown.join(', ')}\n一覧: letforge list ${kind}`);
   }
 }
+
+const split = (value = '') => value.split(',').map((name) => name.trim()).filter(Boolean);
 
 interface CommonValues {
   format?: string;
@@ -100,7 +108,7 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
       presetChanged: false,
     };
   }
-  checkIcons(existing.icons);
+  checkAssets(existing);
   if (format && format !== existing.format) {
     throw new UsageError(
       `このプロジェクトは ${existing.format} 形式です（${CONFIG_FILE}）。1 つのプロジェクトで形式は混ぜられません`,
@@ -185,18 +193,22 @@ export function parseAdd(args: string[]) {
     'with-sound': { type: 'boolean', default: false },
     'with-icons': { type: 'boolean', default: false },
     icons: { type: 'string' },
+    animations: { type: 'string' },
+    'with-motion': { type: 'boolean', default: false },
     all: { type: 'boolean', default: false },
   });
   const unknown = positionals.filter((name) => !componentName(name));
   if (unknown.length > 0) {
     throw new UsageError(`部品が見つかりません: ${unknown.join(', ')}\n使える名前: ${COMPONENT_NAMES.join(', ')}`);
   }
-  const extraIcons = (values.icons ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+  const extraIcons = split(values.icons);
+  const animations = split(values.animations);
+  const motion = values['with-motion'];
   const components = [...new Set(positionals.map((name) => componentName(name)!))];
-  if (!values.all && components.length === 0 && extraIcons.length === 0) {
+  if (!values.all && components.length === 0 && extraIcons.length === 0 && animations.length === 0 && !motion) {
     throw new UsageError('部品を指定してください。例: letforge add button modal（すべてなら --all）');
   }
-  const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons };
+  const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons, animations, motion };
   return { values, request };
 }
 
@@ -205,7 +217,7 @@ function add(args: string[], output: Output): number {
   const { cwd, project, isNew, presetChanged } = openProject(values);
   const sources = readSources();
   const components = values.all ? COMPONENT_NAMES : request.components;
-  checkIcons(request.extraIcons);
+  checkAssets({ icons: request.extraIcons, animations: request.animations });
 
   const next: Project = { ...project, ...merge(project, { ...request, components }) };
   const dryRun = values['dry-run'];
@@ -244,7 +256,7 @@ function list(args: string[], { log }: Output): number {
     json: { type: 'boolean', default: false },
     wc: { type: 'boolean', default: false },
   });
-  const kinds = ['components', 'icons', 'sounds'] as const;
+  const kinds = ['components', 'icons', 'sounds', 'animations', 'motions'] as const;
   const kind = oneOf('種類', positionals[0], kinds);
   const catalog = describe(readSources());
   if (values.json) {
@@ -271,7 +283,7 @@ function list(args: string[], { log }: Output): number {
     }
     log('');
   }
-  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音']] as const) {
+  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音'], ['animations', 'アニメーション'], ['motions', '動きのプリセット']] as const) {
     if (kind && kind !== key) continue;
     log(`${title}（${catalog[key].length}）\n`);
     for (const { name, label } of catalog[key]) log(`  ${pad(name, 20)}${label}`);

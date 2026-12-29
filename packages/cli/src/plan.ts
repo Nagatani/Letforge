@@ -14,6 +14,10 @@ export interface Install {
   components: Partial<Record<ComponentName, { wired: boolean }>>;
   sound: boolean;
   icons: string[];
+  /** CSS アニメーション付きの絵。 */
+  animations: string[];
+  /** 要素を動かすプリセットを含めるか。 */
+  motion: boolean;
   /** 部品の内側のアイコン（矢印や × など）も、描き方に合わせて切り替えるか。 */
   iconSets: boolean;
   /** 指定プリセットのアイコンセット・効果音テーマだけを含めるか。 */
@@ -25,10 +29,12 @@ export interface AddRequest {
   sound: boolean;
   icons: boolean;
   extraIcons: readonly string[];
+  animations: readonly string[];
+  motion: boolean;
 }
 
 /** 導入済みの内容に、追加の依頼を重ねる。すでに配線した部品や音は外さない。 */
-export function merge(install: Install, { components, sound, icons, extraIcons }: AddRequest): Install {
+export function merge(install: Install, { components, sound, icons, extraIcons, animations, motion }: AddRequest): Install {
   const next = { ...install.components };
   const names = new Set([...install.icons, ...extraIcons]);
   for (const name of components) {
@@ -42,6 +48,8 @@ export function merge(install: Install, { components, sound, icons, extraIcons }
     components: next,
     sound: install.sound || sound,
     icons: [...names].sort(),
+    animations: [...new Set([...install.animations, ...animations])].sort(),
+    motion: install.motion || motion,
     iconSets: install.iconSets || icons || names.size > 0,
   };
 }
@@ -57,6 +65,7 @@ const TARGETS: Array<[prefix: string, target: string]> = [
   ['plucklet/src/sound-engine/', 'sound-engine/'],
   ['glyphlet/src/lib/react/', 'icons/'],
   ['glyphlet/src/lib/svg/', 'icons/'],
+  ['glyphlet/src/lib/motion/', 'motion/'],
   ['kit/src/', 'kit/'],
 ];
 
@@ -107,7 +116,7 @@ function pick(source: string, block: RegExp, names: readonly string[], nameOf: (
   const blocks = new Map([...source.matchAll(block)].map((match) => [match[1]!, match[0].trimEnd()]));
   return names.map((name) => {
     const found = blocks.get(nameOf(name));
-    if (!found) throw new Error(`アイコン ${name} が見つかりません`);
+    if (!found) throw new Error(`原本に ${name} が見つかりません`);
     return found;
   });
 }
@@ -176,7 +185,7 @@ export function renderStyledIcon(name: IconName, options: StyledIconOptions = {}
 }
 
 /** 使うアイコンだけに絞った原本や、不要な機能の空の実装に差し替える。 */
-function overrides(sources: Sources, { format, preset, sound, icons, iconSets, singlePreset }: Install): Map<string, string> {
+function overrides(sources: Sources, { format, preset, sound, icons, animations, iconSets, singlePreset }: Install): Map<string, string> {
   const read = (id: string) => sources.get(id)!;
   const result = new Map<string, string>();
   const targetPreset = PRESETS[preset];
@@ -219,6 +228,27 @@ function overrides(sources: Sources, { format, preset, sound, icons, iconSets, s
             `export const uiIcons: Partial<Record<IconVariant, IconSet>> = {\n  ${keepSet}: ${keepSet}Icons,\n};`,
           ),
       );
+    }
+  }
+
+  if (animations.length > 0) {
+    if (format === 'wc') {
+      const id = 'glyphlet/src/lib/svg/animations/data.ts';
+      const blocks = pick(read(id), /^ {2}'([\w-]+)': \{\n[\s\S]*?\n {2}\},\n/gm, animations, String);
+      result.set(
+        id,
+        `/** 各アニメーションの大きさ・CSS・図形。 */
+export const animationParts = {
+${blocks.join('\n')}
+} as const;
+
+export type AnimationName = keyof typeof animationParts;
+`,
+      );
+    } else {
+      const id = 'glyphlet/src/lib/react/animations.tsx';
+      const blocks = pick(read(id), /^export const (\w+)Animation = \/\*#__PURE__\*\/ createAnimation\([\s\S]*?\n\);\n/gm, animations, pascal);
+      result.set(id, `import { createAnimation } from './create-animation';\n\n${blocks.join('\n\n')}\n`);
     }
   }
 
@@ -320,14 +350,15 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
 
 const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
 
-function indexSource({ format, preset, components, icons }: Install): string {
+function indexSource({ format, preset, components, icons, animations, motion }: Install): string {
+  const motionExport = motion ? "export * from './motion/index';\n" : '';
   const names = Object.keys(components).sort() as ComponentName[];
   if (format === 'wc') {
     const elements = [...new Set(names.map(elementName))].map((name) => `import './web-components/${name}';\n`);
     return `${INDEX_NOTE}import { startLetforge } from './kit/elements/index';
 ${elements.join('')}
 export * from './kit/elements/index';
-
+${animations.length > 0 ? "export * from './icons/animations/index';\n" : ''}${motionExport}
 /** 読み込むと、ページ全体の tl-* 要素にテーマ・音・アイコンの連動が付く。 */
 export const letforge = startLetforge({ initial: { preset: '${preset}' } });
 `;
@@ -337,14 +368,16 @@ export const letforge = startLetforge({ initial: { preset: '${preset}' } });
 export { useLetforge, useSound } from './kit/react/context';
 export { Icon, IconLabel } from './kit/react/Icon';
 export { LetforgeProvider } from './kit/react/LetforgeProvider';
-${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${names
+${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.length > 0 ? "export * from './icons/animations';\n" : ''}${
+    motion ? `${motionExport}export * from './motion/react';\n` : ''
+  }${names
     .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
     .join('')}`;
 }
 
 /** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */
 export function plan(sources: Sources, install: Install): Map<string, string> {
-  const { format, components, icons } = install;
+  const { format, components, icons, animations, motion } = install;
   const replaced = overrides(sources, install);
   const read = (id: string) => replaced.get(id) ?? sources.get(id);
 
@@ -356,6 +389,10 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
     entries.push(format === 'react-layer' ? CX.layer : CX.modules);
     if (icons.length > 0) entries.push('glyphlet/src/lib/react/switchable.tsx');
   }
+  if (animations.length > 0) {
+    entries.push(format === 'wc' ? 'glyphlet/src/lib/svg/animations/index.ts' : 'glyphlet/src/lib/react/animations.tsx');
+  }
+  if (motion) entries.push(format === 'wc' ? 'glyphlet/src/lib/motion/index.ts' : 'glyphlet/src/lib/motion/react.tsx', 'glyphlet/src/lib/motion/index.ts');
   for (const [name, { wired }] of Object.entries(components) as Array<[ComponentName, { wired: boolean }]>) {
     entries.push(
       format === 'wc'
