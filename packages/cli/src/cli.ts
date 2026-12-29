@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
+import { checkProject, formatFindings, guideFor, LEVELS, writeGuide } from './check.ts';
 import { COMPONENT_NAMES, componentName, FORMATS, pascal, type Format } from './names.ts';
 import { merge, plan, type AddRequest } from './plan.ts';
 import {
@@ -23,7 +24,9 @@ const HELP = `letforge — UI・アイコン・効果音を、必要な分だけ
 使い方
   letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
   letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
-  letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions
+  letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / rules
+  letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
+  letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
 
 init と add
   --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
@@ -46,6 +49,13 @@ add
 list
   --wc               Web Components 版の props・イベント・スロット・CSS 変数も表示する
   --json             JSON で出力する
+
+check
+  --strict           「推奨」の指摘だけでも、終了コードを 1 にする
+  --json             JSON で出力する
+
+guide
+  --write <ファイル> AGENTS.md などに書き込む。印で囲んだ範囲だけを書き換える
 `;
 
 const COMMON = {
@@ -93,8 +103,7 @@ interface CommonValues {
 
 /** 既存の設定を読むか、なければ指定に沿って新しく用意する。 */
 function openProject(values: CommonValues): { cwd: string; project: Project; isNew: boolean; presetChanged: boolean } {
-  const cwd = resolve(values.cwd ?? '.');
-  if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new UsageError(`フォルダがありません: ${cwd}`);
+  const cwd = openDirectory(values.cwd);
   const format = oneOf<Format>('--format', values.format, FORMATS);
   const preset = oneOf<PresetName>('--preset', values.preset, PRESET_NAMES);
   const dir = values.dir === undefined ? undefined : checkDir(cwd, values.dir);
@@ -182,7 +191,7 @@ function init(args: string[], output: Output): number {
   const result = writeFiles(cwd, project, plan(readSources(), project), { force: values.force, dryRun: values['dry-run'] });
   report(output, project, result, values['dry-run']);
   singlePresetGuide(output, project, result, presetChanged);
-  if (!values['dry-run']) output.log(initGuide(project));
+  if (!values['dry-run']) output.log(`${initGuide(project)}\n画面を書いたら letforge check で、規則に沿っているか確かめられます。`);
   return result.kept.length > 0 ? 1 : 0;
 }
 
@@ -256,7 +265,7 @@ function list(args: string[], { log }: Output): number {
     json: { type: 'boolean', default: false },
     wc: { type: 'boolean', default: false },
   });
-  const kinds = ['components', 'icons', 'sounds', 'animations', 'motions'] as const;
+  const kinds = ['components', 'icons', 'sounds', 'animations', 'motions', 'rules'] as const;
   const kind = oneOf('種類', positionals[0], kinds);
   const catalog = describe(readSources());
   if (values.json) {
@@ -283,19 +292,59 @@ function list(args: string[], { log }: Output): number {
     }
     log('');
   }
-  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音'], ['animations', 'アニメーション'], ['motions', '動きのプリセット']] as const) {
+  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音'], ['animations', 'アニメーション'], ['motions', '動きのプリセット'], ['rules', 'デザインの規則']] as const) {
     if (kind && kind !== key) continue;
     log(`${title}（${catalog[key].length}）\n`);
-    for (const { name, label } of catalog[key]) log(`  ${pad(name, 20)}${label}`);
+    for (const item of catalog[key]) {
+      const level = 'level' in item ? `${LEVELS[item.level]}  ` : '';
+      log(`  ${pad(item.name, 20)}${level}${item.label}`);
+    }
     log('');
   }
+  return 0;
+}
+
+/** いつも最新版を指す URL。書き込んだ指示書や CI の設定が、版を上げても古くならない。 */
+export const LATEST = 'https://nagatani.github.io/Letforge/letforge.tgz';
+
+function openDirectory(cwd = '.'): string {
+  const path = resolve(cwd);
+  if (!existsSync(path) || !statSync(path).isDirectory()) throw new UsageError(`フォルダがありません: ${path}`);
+  return path;
+}
+
+function runCheck(args: string[], { log }: Output): number {
+  const { values, positionals } = parse(args, {
+    strict: { type: 'boolean', default: false },
+    json: { type: 'boolean', default: false },
+    cwd: { type: 'string' },
+  });
+  const cwd = openDirectory(values.cwd);
+  const result = checkProject(cwd, readProject(cwd), readSources().get('trellislet/src/theme/tokens.css')!, positionals);
+  log(values.json ? JSON.stringify(result, null, 2) : formatFindings(result));
+  return result.findings.some(({ level }) => values.strict || level === 'error') ? 1 : 0;
+}
+
+function guide(args: string[], { log }: Output): number {
+  const { values, positionals } = parse(args, { write: { type: 'string' }, cwd: { type: 'string' } });
+  if (positionals.length > 0) throw new UsageError(`書き込み先は --write で指定してください。例: letforge guide --write ${positionals[0]}`);
+  const cwd = openDirectory(values.cwd);
+  const project = readProject(cwd);
+  if (!project) throw new UsageError(`${CONFIG_FILE} がありません。先に letforge init か add を実行してください`);
+  const text = guideFor(project, `npx ${LATEST}`);
+  if (values.write === undefined) {
+    log(text);
+    return 0;
+  }
+  const done = { created: '作成しました', updated: '更新しました', same: '変更はありません' }[writeGuide(cwd, values.write, text)];
+  log(`${values.write}：${done}。部品を足したあとは、もう一度実行すると一覧が新しくなります。`);
   return 0;
 }
 
 /** CLI の本体。終了コードを返す。 */
 export function run(argv: string[], output: Output): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, list };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, list, check: runCheck, guide };
   try {
     if (!command || command === 'help' || argv.includes('--help') || argv.includes('-h')) {
       output.log(HELP);

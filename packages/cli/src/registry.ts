@@ -6,6 +6,7 @@ import { COMPONENTS } from '../../kit/src/core/components.ts';
 import { SOUND_EVENTS } from '../../kit/src/core/events.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
 import { CATEGORIES, SOUNDS } from '../../plucklet/src/sound-engine/catalog.ts';
+import { RULES } from '../../trellislet/src/guidelines/rules.ts';
 import { COMPONENT_NAMES, elementName, FORMATS, pascal, type Format } from './names.ts';
 import type { Sources } from './plan.ts';
 
@@ -72,6 +73,7 @@ export interface Catalog {
   sounds: Array<{ name: string; label: string; category: string }>;
   animations: Array<{ name: string; label: string }>;
   motions: Array<{ name: string; label: string }>;
+  rules: Array<{ name: string; label: string; level: 'error' | 'warn'; url: string }>;
 }
 
 function extractWcSpec(tag: string, source: string): WcSpec {
@@ -135,5 +137,6 @@ export function describe(sources: Sources): Catalog {
     })),
     animations: animationCatalog.map(({ name, label }) => ({ name, label })),
     motions: motionCatalog.map(({ name, label }) => ({ name, label })),
+    rules: Object.entries(RULES).map(([name, { title, level, ref }]) => ({ name, label: title, level, url: ref.url })),
   };
 }

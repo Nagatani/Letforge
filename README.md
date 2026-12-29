@@ -28,11 +28,18 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.15.2.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
 使い方は [CLI の説明](packages/cli/README.md) に、コマンドの組み立ては [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) にあります。
+
+画面を作ったあとは、`check` でデザインの規則に沿っているかを確かめられます。`guide` は、同じ規則を AI に渡す指示書にします（[詳しい説明](packages/cli/README.md#デザインの規則を確かめる)）。
+
+```sh
+npx https://nagatani.github.io/Letforge/letforge.tgz check
+npx https://nagatani.github.io/Letforge/letforge.tgz guide --write AGENTS.md
+```
 
 ## 音とアイコンの連動
 

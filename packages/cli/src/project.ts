@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
+import { isRuleId, type RuleId } from '../../trellislet/src/guidelines/rules.ts';
 import { componentName, FORMATS, type Format } from './names.ts';
 import type { Install } from './plan.ts';
 
@@ -12,11 +13,22 @@ export const DEFAULT_DIR = 'src/letforge';
 /** 利用者に見せるエラー。スタックトレースは出さない。 */
 export class UsageError extends Error {}
 
+/** `letforge check` の設定。利用者が letforge.json に書く。 */
+export interface CheckConfig {
+  /** 調べないファイルやフォルダ。 */
+  ignore?: string[];
+  /** 調べない規則と、その理由。 */
+  off?: Partial<Record<RuleId, string>>;
+  /** 使う明るさ。片方しか使わないときに指定する。 */
+  modes?: Array<'light' | 'dark'>;
+}
+
 export interface Project extends Install {
   /** 書き出し先。プロジェクトのルートからの相対パス。 */
   dir: string;
   /** 書き出したファイルのハッシュ。利用者が編集したかどうかを見分ける。 */
   files: Record<string, string>;
+  check?: CheckConfig;
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -26,16 +38,39 @@ export function createProject(dir: string, format: Format, preset: PresetName, s
 }
 
 /** 書き出し先がプロジェクトの中にあることを確かめ、区切りを揃えて返す。 */
-export function checkDir(cwd: string, dir: string): string {
+export function checkDir(cwd: string, dir: string, option = '--dir'): string {
   const path = relative(cwd, join(cwd, dir)).replaceAll('\\', '/');
   if (isAbsolute(dir) || path === '' || path === '..' || path.startsWith('../')) {
-    throw new UsageError(`--dir には、プロジェクトの中のフォルダを相対パスで指定してください: ${dir}`);
+    throw new UsageError(`${option} には、プロジェクトの中の${option === '--dir' ? 'フォルダ' : 'ファイル'}を相対パスで指定してください: ${dir}`);
   }
   return path;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+function readCheck(value: unknown, broken: (reason: string) => UsageError): CheckConfig {
+  if (!isObject(value)) throw broken('check がオブジェクトではありません');
+  const { ignore, off, modes } = value;
+  if (ignore !== undefined && !isStrings(ignore)) throw broken('check.ignore は、パスの配列で書いてください');
+  if (modes !== undefined && !(isStrings(modes) && modes.length > 0 && modes.every((mode) => mode === 'light' || mode === 'dark'))) {
+    throw broken('check.modes は、"light" と "dark" の配列で書いてください');
+  }
+  if (off !== undefined) {
+    if (!isObject(off)) throw broken('check.off は、{ "規則": "理由" } の形で書いてください');
+    for (const [rule, reason] of Object.entries(off)) {
+      if (!isRuleId(rule)) throw broken(`check.off の「${rule}」という規則はありません（一覧: letforge list rules）`);
+      if (typeof reason !== 'string' || !reason.trim()) throw broken(`check.off の ${rule} に、外す理由を書いてください`);
+    }
+  }
+  return {
+    ...(ignore !== undefined && { ignore: ignore.map((path) => path.replace(/^\.\//, '').replace(/\/+$/, '')) }),
+    ...(off !== undefined && { off: off as CheckConfig['off'] }),
+    ...(modes !== undefined && { modes: modes as CheckConfig['modes'] }),
+  } as CheckConfig;
+}
 
 export function readProject(cwd: string): Project | null {
   const path = join(cwd, CONFIG_FILE);
@@ -48,7 +83,7 @@ export function readProject(cwd: string): Project | null {
     throw broken('JSON の形式が正しくありません');
   }
   if (!isObject(data)) throw broken('オブジェクトではありません');
-  const { dir, format, preset, components, sound, icons, animations = [], motion, iconSets, singlePreset, files } = data;
+  const { dir, format, preset, components, sound, icons, animations = [], motion, iconSets, singlePreset, files, check } = data;
   if (typeof dir !== 'string') throw broken('dir がありません');
   if (!FORMATS.includes(format as Format)) throw broken('format が正しくありません');
   if (!PRESET_NAMES.includes(preset as PresetName)) throw broken('preset が正しくありません');
@@ -73,6 +108,7 @@ export function readProject(cwd: string): Project | null {
     iconSets: iconSets === undefined ? icons.length > 0 : iconSets === true,
     singlePreset: singlePreset === true,
     files: isObject(files) ? (files as Record<string, string>) : {},
+    ...(check !== undefined && { check: readCheck(check, broken) }),
   };
 }
 

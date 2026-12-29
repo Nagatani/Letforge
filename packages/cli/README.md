@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.15.2.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -18,7 +18,9 @@ npx https://nagatani.github.io/Letforge/letforge-0.15.2.tgz add button modal --w
 | --- | --- |
 | `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
-| `letforge list [components \| icons \| sounds \| animations \| motions]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
+| `letforge list [components \| icons \| sounds \| animations \| motions \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
+| `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--json`） |
+| `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
 
 ### `add` の指定
 
@@ -152,6 +154,70 @@ tl-card {
 どの部品がどの `--tl-*` 変数を使っているかは `letforge list components --wc` で確認できます。
 
 TypeScript と CSS を扱えるバンドラー（Vite など）が必要です。CSS Modules 版では `vite/client` の型を有効にしてください。
+
+## デザインの規則を確かめる
+
+```sh
+letforge check            # プロジェクト全体
+letforge check src/pages  # 一部だけ
+```
+
+```
+src/App.tsx
+  7:7  必須  <IconButton> に読み上げ用の名前がありません。  [icon-button-label]
+      → label="削除" のように、操作の名前を付けてください。
+src/app.css
+  5:3  推奨  padding に余白を直接書いています：8px 16px  [raw-space]
+      → 同じ大きさは var(--tl-space-2) var(--tl-space-4) です。
+```
+
+CSS（Sass を含む）、JSX、HTML、Vue、Svelte、Astro のファイルを読みます。コピーした部品そのもの、`node_modules`、`dist`、テストなどは調べません。
+
+- **必須**は、使えない人が出るか、指定が効かないものです。1 つでもあれば終了コードが 1 になります。
+- **推奨**は、テーマを変えたときなどに見た目が崩れるものです。`--strict` を付けると、推奨だけでも 1 になります。
+- 規則の一覧は `letforge list rules` で見られます。
+- トークンの色を上書きしたときは、最初のテーマと、上書きで名指ししたテーマのコントラストを、明暗それぞれで計算します。
+
+ソースコードから分かることだけを調べます。押せる範囲の大きさや見出しの順番など、表示しないと分からないことは対象外です。指摘がなくても、WCAG などへの準拠を保証するものではありません。
+
+### 例外を認める
+
+直前の行（または同じ行）に、理由と一緒にコメントします。理由がないと効きません。ファイル全体なら `letforge-ignore-file` です。
+
+```css
+/* letforge-ignore raw-color: 印刷会社の指定色 */
+color: #e60012;
+```
+
+プロジェクト全体の設定は `letforge.json` に書きます。
+
+```json
+{
+  "check": {
+    "ignore": ["src/legacy"],
+    "off": { "raw-duration": "動きの長さは演出の担当が決めるため" },
+    "modes": ["light"]
+  }
+}
+```
+
+`modes` は、明るい表示か暗い表示の片方しか使わないときに指定します。
+
+### CI で確かめる
+
+```yaml
+- run: npx --yes https://nagatani.github.io/Letforge/letforge.tgz check
+```
+
+`letforge.tgz` は、いつも最新版を指します。バージョンの付いた URL は次の版が出ると使えなくなるので、CI にはこちらを使ってください。手元では、npx が前に取得した版を使い続けることがあります。
+
+### AI に規則を伝える
+
+```sh
+letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
+```
+
+規則、トークン、導入済みの部品の使い分けを書き込みます。書き換えるのは印で囲んだ範囲だけで、ほかの文章には触れません。部品を足したら、もう一度実行してください。
 
 ## 覚えておくこと
 
