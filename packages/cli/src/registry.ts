@@ -1,7 +1,7 @@
 /** コピーの原本を読む。リポジトリの中ではサブモジュールを、配布版では同梱した複製を参照する。 */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
+import { animationCatalog, iconCatalog, motionCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import { COMPONENTS } from '../../kit/src/core/components.ts';
 import { SOUND_EVENTS } from '../../kit/src/core/events.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
@@ -70,6 +70,8 @@ export interface Catalog {
   }>;
   icons: Array<{ name: string; label: string; category: string }>;
   sounds: Array<{ name: string; label: string; category: string }>;
+  animations: Array<{ name: string; label: string }>;
+  motions: Array<{ name: string; label: string }>;
 }
 
 function extractWcSpec(tag: string, source: string): WcSpec {
@@ -131,5 +133,7 @@ export function describe(sources: Sources): Catalog {
       label,
       category: CATEGORIES.find(({ id }) => id === category)?.label ?? category,
     })),
+    animations: animationCatalog.map(({ name, label }) => ({ name, label })),
+    motions: motionCatalog.map(({ name, label }) => ({ name, label })),
   };
 }

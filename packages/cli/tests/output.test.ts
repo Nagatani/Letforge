@@ -10,7 +10,7 @@ import { FORMATS, type Format } from '../src/names.ts';
 import { createApp, letforge } from './helpers.ts';
 
 const exec = promisify(execFile);
-const FLAGS = [[], ['--with-sound'], ['--with-icons'], ['--with-sound', '--with-icons']];
+const FLAGS = [[], ['--with-sound'], ['--with-icons'], ['--with-sound', '--with-icons', '--with-motion', '--animations', 'loader-ring,progress-ring']];
 const TSC = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
 
 // 導入先でもっとも多い、Vite のひな型相当の設定
@@ -165,6 +165,15 @@ console.log(Button, TrashIcon);`,
     expect(code).toContain('--tl-accent');
     expect(code).toContain('TrashIcon');
     expect(code).not.toContain('BellIcon');
+  });
+
+  it('動きのプリセットとアニメーションを、React なしでも使える', async () => {
+    const app = createApp();
+    letforge(app, 'add', '--with-motion', '--animations', 'loader-ring', '--format', 'wc');
+    const code = await bundle(app, `import { animate, renderAnimation } from './letforge';\ndocument.body.innerHTML = renderAnimation('loader-ring');\nanimate(document.body, 'fade-up');`);
+    expect(code).toContain('gl-loader-ring');
+    expect(code).toContain('fade-up');
+    expect(code).not.toContain('react');
   });
 
   it('音を付けなければ、効果音エンジンは含まれない', async () => {

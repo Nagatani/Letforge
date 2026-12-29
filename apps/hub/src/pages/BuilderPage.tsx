@@ -29,6 +29,8 @@ export function BuilderPage() {
   const [sound, setSound] = useState(true);
   const [icons, setIcons] = useState(true);
   const [extraIcons, setExtraIcons] = useState<string[]>([]);
+  const [motion, setMotion] = useState(false);
+  const [animations, setAnimations] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [runner, setRunner] = useState('npx');
   const { play } = useSound();
@@ -37,13 +39,15 @@ export function BuilderPage() {
   const chosen = catalog.components.filter(({ name }) => selected.includes(name));
   const sounds = sound ? unique(chosen.flatMap((item) => item.sounds)) : [];
   const related = icons ? unique(chosen.flatMap((item) => item.icons)) : [];
-  const ready = chosen.length > 0 || extraIcons.length > 0;
+  const ready = chosen.length > 0 || extraIcons.length > 0 || animations.length > 0 || motion;
   const command = buildAddCommand(RUNNERS.find(({ value }) => value === runner)!.command, {
     components: chosen.map(({ name }) => name),
     format,
     sound,
     icons,
     extraIcons,
+    animations,
+    motion,
   });
 
   const word = query.trim().toLowerCase();
@@ -138,6 +142,33 @@ export function BuilderPage() {
               </div>
             )}
           </fieldset>
+
+          <fieldset className="group">
+            <legend>動き</legend>
+            <Switch
+              label="動きのプリセットを付ける"
+              description={`登場・退場・注目など ${catalog.motions.length} 種。緩急や長さを変えられます`}
+              checked={motion}
+              onCheckedChange={setMotion}
+            />
+            <p className="hint">
+              動く絵を選ぶ（<a href="https://nagatani.github.io/Glyphlet/">Glyphlet のカタログ</a>で動きを確かめられます）
+            </p>
+            <div className="picker">
+              {catalog.animations.map(({ name, label }) => (
+                <Checkbox
+                  key={name}
+                  label={
+                    <>
+                      {label} <code>{name}</code>
+                    </>
+                  }
+                  checked={animations.includes(name)}
+                  onCheckedChange={(checked) => setAnimations((prev) => (checked ? [...prev, name] : prev.filter((other) => other !== name)))}
+                />
+              ))}
+            </div>
+          </fieldset>
         </div>
 
         <aside className="result" aria-label="できあがったコマンド">
@@ -159,7 +190,7 @@ export function BuilderPage() {
                       <span>{part}</span>
                     </Fragment>
                   ))
-                : '部品かアイコンを選んでください'}
+                : '部品・アイコン・動きのどれかを選んでください'}
             </code>
           </pre>
           <Button fullWidth disabled={!ready} sound={false} leadingIcon={<Icon of={CopyIcon} />} onClick={copy}>
@@ -199,6 +230,12 @@ export function BuilderPage() {
               ) : (
                 'なし'
               )}
+            </dd>
+            <dt>動き</dt>
+            <dd>
+              {[motion && 'プリセット一式', ...animations.map((name) => catalog.animations.find((item) => item.name === name)?.label)]
+                .filter(Boolean)
+                .join('、') || 'なし'}
             </dd>
           </dl>
         </aside>

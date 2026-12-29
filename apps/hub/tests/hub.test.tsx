@@ -77,7 +77,7 @@ describe('画面', () => {
     click('input[value="wc"]');
     expect(command()).toMatch(/tgz add button modal toast --format wc/);
     click('button', '選択を外す');
-    expect(command()).toBe('部品かアイコンを選んでください');
+    expect(command()).toBe('部品・アイコン・動きのどれかを選んでください');
   });
 
   it('設定は、入力に誤りがあれば保存しない', () => {
