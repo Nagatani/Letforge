@@ -106,6 +106,6 @@ describe('タスクの操作', () => {
   });
 
   it('目録に部品・アイコン・効果音がそろっている', () => {
-    expect([catalog.components.length, catalog.icons.length, catalog.sounds.length]).toEqual([59, 111, 70]);
+    expect([catalog.components.length, catalog.icons.length, catalog.sounds.length]).toEqual([59, 298, 70]);
   });
 });
