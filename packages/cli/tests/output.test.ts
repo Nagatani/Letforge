@@ -10,7 +10,7 @@ import { FORMATS, type Format } from '../src/names.ts';
 import { createApp, letforge } from './helpers.ts';
 
 const exec = promisify(execFile);
-const FLAGS = [[], ['--with-sound'], ['--with-icons', '--with-motion'], ['--with-sound', '--with-icons', '--with-motion', '--animations', 'loader-ring,progress-ring']];
+const FLAGS = [[], ['--with-sound'], ['--with-icons', '--with-motion'], ['--with-sound', '--with-icons', '--with-motion', '--with-inspector', '--animations', 'loader-ring,progress-ring']];
 const TSC = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
 
 // 導入先でもっとも多い、Vite のひな型相当の設定
@@ -165,6 +165,16 @@ console.log(Button, TrashIcon);`,
     expect(code).toContain('--tl-accent');
     expect(code).toContain('TrashIcon');
     expect(code).not.toContain('BellIcon');
+  });
+
+  it('校正パネルは、公開用のビルドに含まれない', async () => {
+    const app = createApp();
+    const { output } = letforge(app, 'add', 'button', '--with-inspector');
+    vi.stubEnv('NODE_ENV', 'production'); // Vitest の中では test になり、Vite が開発中とみなす
+    const snippet = /if \(import\.meta\.env\.DEV\) \{[\s\S]*?\n {2}\}/.exec(output)![0];
+    expect(await bundle(app, snippet)).not.toContain('letforge-inspector');
+    expect(await bundle(app, "import { startInspector } from './letforge/guidelines/inspector';\nstartInspector();")).toContain('letforge-inspector');
+    vi.unstubAllEnvs();
   });
 
   it('動きのプリセットとアニメーションを、React なしでも使える', async () => {

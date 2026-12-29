@@ -28,7 +28,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.17.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
@@ -40,6 +40,8 @@ npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal toa
 npx https://nagatani.github.io/Letforge/letforge.tgz check
 npx https://nagatani.github.io/Letforge/letforge.tgz guide --write AGENTS.md
 ```
+
+`add --with-inspector` で入る校正パネルは、押せる範囲や実際のコントラストを、開発中の画面の上で確かめます。基準は WCAG・Apple・Google から選べます。
 
 ## 音とアイコンの連動
 
@@ -56,6 +58,7 @@ setPreset('brutal');                       // UI・アイコン・音・動き�
 update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
 update({ motion: 'soft' });                 // 出入りの動きだけを変える（'none' で止める）
 update({ textSize: 'lg' });                 // 文字の大きさ（sm / md / lg / xl）。部品の高さも変わる
+update({ density: 'auto' });                // 指で操作する端末では、押せる範囲を 48px 以上にする
 ```
 
 - 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。

@@ -30,6 +30,7 @@ export function BuilderPage() {
   const [icons, setIcons] = useState(true);
   const [extraIcons, setExtraIcons] = useState<string[]>([]);
   const [motion, setMotion] = useState(false);
+  const [inspector, setInspector] = useState(false);
   const [animations, setAnimations] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [runner, setRunner] = useState('npx');
@@ -39,7 +40,7 @@ export function BuilderPage() {
   const chosen = catalog.components.filter(({ name }) => selected.includes(name));
   const sounds = sound ? unique(chosen.flatMap((item) => item.sounds)) : [];
   const related = icons ? unique(chosen.flatMap((item) => item.icons)) : [];
-  const ready = chosen.length > 0 || extraIcons.length > 0 || animations.length > 0 || motion;
+  const ready = chosen.length > 0 || extraIcons.length > 0 || animations.length > 0 || motion || inspector;
   const command = buildAddCommand(RUNNERS.find(({ value }) => value === runner)!.command, {
     components: chosen.map(({ name }) => name),
     format,
@@ -48,6 +49,7 @@ export function BuilderPage() {
     extraIcons,
     animations,
     motion,
+    inspector,
   });
 
   const word = query.trim().toLowerCase();
@@ -144,6 +146,16 @@ export function BuilderPage() {
           </fieldset>
 
           <fieldset className="group">
+            <legend>開発用の道具</legend>
+            <Switch
+              label="画面の校正パネルを付ける"
+              description="押せる範囲や文字のコントラストを、表示しながら確かめます。公開する画面には含まれません"
+              checked={inspector}
+              onCheckedChange={setInspector}
+            />
+          </fieldset>
+
+          <fieldset className="group">
             <legend>動き</legend>
             <Switch
               label="動きのプリセットを付ける"
@@ -231,6 +243,8 @@ export function BuilderPage() {
                 'なし'
               )}
             </dd>
+            <dt>開発用の道具</dt>
+            <dd>{inspector ? '画面の校正パネル' : 'なし'}</dd>
             <dt>動き</dt>
             <dd>
               {[motion && 'プリセット一式', ...animations.map((name) => catalog.animations.find((item) => item.name === name)?.label)]

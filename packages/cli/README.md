@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.17.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -34,6 +34,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.16.0.tgz add button modal --w
 | `--icons trash,bell` | アイコンを名前で追加する |
 | `--animations loader-ring,typing` | CSS アニメーションの絵を名前で追加する |
 | `--with-motion` | 要素を動かすプリセット（45 種）と、React では `Motion` `Presence` をコピーする。`--with-sound` と一緒なら、動きに合う音も付けられる |
+| `--with-inspector` | 画面の校正パネルをコピーする（開発中だけ読み込む） |
 | `--all` | すべての部品をコピーする |
 
 ### `init` と `add` に共通の指定
@@ -71,6 +72,10 @@ function DeleteButton() {
 ```
 
 `theme/base.css` も読み込むと、`body` や `h1`〜`h6` などの素の HTML に、テーマに合った既定の書体と大きさが付きます（任意）。文字の大きさは `update({ textSize: 'lg' })` で変えられ、部品の高さも連動します（`sm` / `md` / `lg` / `xl`）。
+
+### 押せる範囲をタッチ向けに広げる
+
+`update({ density: 'touch' })` で、部品の押せる範囲が 48px 以上になります。`'auto'` は、指で操作する端末だけ広げます。最初から使うなら `initial={{ preset: 'soft', density: 'auto' }}` です。HTML に直接書くなら `data-density` です（[Trellislet の README](https://github.com/Nagatani/Trellislet#タッチ向けの寸法)）。
 
 ### モーダルや通知の動き
 
@@ -178,7 +183,19 @@ CSS（Sass を含む）、JSX、HTML、Vue、Svelte、Astro のファイルを�
 - 規則の一覧は `letforge list rules` で見られます。
 - トークンの色を上書きしたときは、最初のテーマと、上書きで名指ししたテーマのコントラストを、明暗それぞれで計算します。
 
-ソースコードから分かることだけを調べます。押せる範囲の大きさや見出しの順番など、表示しないと分からないことは対象外です。指摘がなくても、WCAG などへの準拠を保証するものではありません。
+ソースコードから分かることだけを調べます。表示しないと分からないことは、次の校正パネルで確かめてください。どちらも、指摘がなくても、WCAG などへの準拠を保証するものではありません。
+
+### 画面の校正パネル
+
+`letforge add --with-inspector` でコピーし、アプリの入口で、開発中だけ読み込みます。公開用のビルドには含まれません。
+
+```ts
+if (import.meta.env.DEV) {
+  void import('./letforge/guidelines/inspector').then(({ startInspector }) => startInspector());
+}
+```
+
+画面の右下に、押せる範囲・文字のコントラスト・部品の名前・見出しの階層・主なボタンの数・横へのはみ出しの結果が出ます。押せる範囲の基準は WCAG（24px）・Apple（44pt）・Google（48dp）から選べます。例外は、要素に `data-letforge-ignore="<規則>: <理由>"` を付けます。
 
 ### 例外を認める
 

@@ -52,6 +52,9 @@ a {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tl-target);
   font-size: var(--tl-text-lg);
   font-weight: var(--tl-weight-bold);
   text-decoration: none;
@@ -64,6 +67,11 @@ a {
 }
 
 .nav a {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: var(--tl-target);
+  min-height: var(--tl-target);
   padding: var(--tl-space-1) var(--tl-space-3);
   border-radius: var(--tl-radius-md);
   color: var(--tl-text-muted);
@@ -97,6 +105,13 @@ a {
   max-width: 72rem;
   margin: 0 auto;
   padding: var(--tl-space-6) var(--tl-space-5);
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--tl-target);
+  min-height: var(--tl-target);
 }
 
 .footer {

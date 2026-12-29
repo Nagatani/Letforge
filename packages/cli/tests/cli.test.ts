@@ -288,7 +288,7 @@ describe('コマンドビルダー', () => {
   it('組み立てたコマンドを解釈すると、元の指定に戻る', () => {
     for (const format of FORMATS) {
       for (const [sound, icons] of [[false, false], [true, false], [false, true], [true, true]] as const) {
-        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [], animations: sound ? ['loader-ring'] : [], motion: icons };
+        const options = { components: ['button', 'text-input'], format, sound, icons, extraIcons: icons ? ['bell'] : [], animations: sound ? ['loader-ring'] : [], motion: icons, inspector: sound };
         const command = buildAddCommand('letforge', options);
         const { values, request } = parseAdd(command.split(' ').slice(2));
         expect(values.format).toBe(format);

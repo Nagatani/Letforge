@@ -9,6 +9,10 @@ export type ModeSetting = 'light' | 'dark' | 'system';
 export const TEXT_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 
+/** 押せる範囲。`touch` は 48px 以上に広げ、`auto` は指で操作する端末だけ広げる。 */
+export const DENSITIES = ['normal', 'touch', 'auto'] as const;
+export type Density = (typeof DENSITIES)[number];
+
 /** 利用者が選んだ設定。`ui` `icon` `sound` `motion` は、プリセットからの上書き。 */
 export interface LetforgeSettings {
   preset: PresetName;
@@ -19,6 +23,8 @@ export interface LetforgeSettings {
   /** 出入りの動き。省略時は `ui` に合わせる。`none` で止める。 */
   motion?: MotionTheme;
   textSize: TextSize;
+  /** 省略すると、HTML に書いた `data-density` のままにする。 */
+  density?: Density;
   muted: boolean;
   /** 0〜1 */
   volume: number;
@@ -57,7 +63,7 @@ export interface Controller {
   /** 接続前の状態。サーバー側での描画に使う。 */
   getInitialSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
-  /** UI・アイコン・音・動きをまとめて切り替える。個別の上書きは消える。明るさ、文字の大きさ、音量はそのまま。 */
+  /** UI・アイコン・音・動きをまとめて切り替える。個別の上書きは消える。明るさ、文字の大きさ、押せる範囲、音量はそのまま。 */
   setPreset(preset: PresetName): void;
   /** 一部だけ変える。上書きをやめるには `undefined` を渡す。 */
   update(patch: Partial<LetforgeSettings>): void;
@@ -88,6 +94,7 @@ export function sanitizeSettings(input: unknown): Partial<LetforgeSettings> {
   if ((SOUND_THEMES as readonly unknown[]).includes(input.sound)) result.sound = input.sound as SoundTheme;
   if ((MOTION_THEMES as readonly unknown[]).includes(input.motion)) result.motion = input.motion as MotionTheme;
   if ((TEXT_SIZES as readonly unknown[]).includes(input.textSize)) result.textSize = input.textSize as TextSize;
+  if ((DENSITIES as readonly unknown[]).includes(input.density)) result.density = input.density as Density;
   if (typeof input.muted === 'boolean') result.muted = input.muted;
   if (isWithin(input.volume, 0, 1)) result.volume = input.volume;
   if (isObject(input.icon)) {
@@ -154,6 +161,7 @@ export function createController(options: ControllerOptions = {}): Controller {
     target.dataset.mode = theme.mode;
     target.dataset.textSize = theme.textSize;
     target.dataset.motion = theme.motion;
+    if (settings.density) target.dataset.density = settings.density;
     engine?.setTheme(theme.sound);
     engine?.setVolume(theme.volume);
     engine?.setMuted(theme.muted);

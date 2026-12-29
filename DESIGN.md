@@ -81,6 +81,7 @@ src/elements/   startLetforge()、<lf-icon>
 上書きを残したまま変えるときは `update({ preset })` を使う。
 
 文字の大きさ（`textSize`）は読みやすさの設定なので、明るさや音量と同じくプリセットに含めない。`data-text-size` として反映する。
+押せる範囲（`density`）も同じくプリセットに含めない。省略したときは属性に触れず、HTML に書いた `data-density` を生かす。
 部品の中の文字は `--tl-text-md`（14px）を基準とし、文章の既定は `--tl-text-body`（`--tl-text-lg` = 16px）とする。`--tl-text-2xs`（11px）と `--tl-text-xs`（12px）は `sm` 倍率時でも下限を下回らないようにクランプする。
 
 ### 1 つの操作に 1 つの音
@@ -127,6 +128,7 @@ Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` �
   sound-engine/        --with-sound のとき
   icons/               --with-icons のとき。使うアイコンだけ
   motion/              --with-motion のとき。動きのプリセット一式
+  guidelines/          --with-inspector のとき。画面の校正パネル（index.ts からは読み込まない）
   kit/                 テーマの切り替えと、音・アイコンの配線
 letforge.json          導入済みの内容と、書き出したファイルのハッシュ
 ```
