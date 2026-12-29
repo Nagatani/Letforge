@@ -12,12 +12,14 @@ export interface AddOptions {
   animations?: readonly string[];
   /** 要素を動かすプリセットを含めるか。 */
   motion?: boolean;
+  /** 画面の校正パネルを含めるか。 */
+  inspector?: boolean;
 }
 
 /** `add` コマンドを組み立てる。`runner` は `npx <URL>` など、CLI を呼び出す部分。 */
 export function buildAddCommand(
   runner: string,
-  { components, format, sound, icons, extraIcons = [], animations = [], motion = false }: AddOptions,
+  { components, format, sound, icons, extraIcons = [], animations = [], motion = false, inspector = false }: AddOptions,
 ): string {
   return [
     runner,
@@ -29,6 +31,7 @@ export function buildAddCommand(
     extraIcons.length > 0 && `--icons ${extraIcons.join(',')}`,
     animations.length > 0 && `--animations ${animations.join(',')}`,
     motion && '--with-motion',
+    inspector && '--with-inspector',
   ]
     .filter(Boolean)
     .join(' ');

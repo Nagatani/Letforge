@@ -44,6 +44,7 @@ add
   --animations <名前,...>
                      CSS アニメーションの絵（読み込み中など）を名前で追加する
   --with-motion      要素を動かすプリセットと、その部品をコピーする
+  --with-inspector   画面の校正パネルをコピーする（開発中だけ読み込む）
   --all              すべての部品をコピーする
 
 list
@@ -184,6 +185,14 @@ function initGuide(project: Project): string {
 `;
 }
 
+const inspectorGuide = (project: Project) => `
+画面の校正パネルは、開発中だけ読み込んでください（公開用のビルドには含まれません）:
+
+  if (import.meta.env.DEV) {
+    void import('${importPath(project)}/guidelines/inspector').then(({ startInspector }) => startInspector());
+  }
+`;
+
 function init(args: string[], output: Output): number {
   const { values, positionals } = parse(args, COMMON);
   if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
@@ -204,6 +213,7 @@ export function parseAdd(args: string[]) {
     icons: { type: 'string' },
     animations: { type: 'string' },
     'with-motion': { type: 'boolean', default: false },
+    'with-inspector': { type: 'boolean', default: false },
     all: { type: 'boolean', default: false },
   });
   const unknown = positionals.filter((name) => !componentName(name));
@@ -213,11 +223,12 @@ export function parseAdd(args: string[]) {
   const extraIcons = split(values.icons);
   const animations = split(values.animations);
   const motion = values['with-motion'];
+  const inspector = values['with-inspector'];
   const components = [...new Set(positionals.map((name) => componentName(name)!))];
-  if (!values.all && components.length === 0 && extraIcons.length === 0 && animations.length === 0 && !motion) {
+  if (!values.all && components.length === 0 && extraIcons.length === 0 && animations.length === 0 && !motion && !inspector) {
     throw new UsageError('部品を指定してください。例: letforge add button modal（すべてなら --all）');
   }
-  const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons, animations, motion };
+  const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons, animations, motion, inspector };
   return { values, request };
 }
 
@@ -235,6 +246,7 @@ function add(args: string[], output: Output): number {
   singlePresetGuide(output, next, result, presetChanged);
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
+    if (request.inspector) output.log(inspectorGuide(next));
     if (components.length > 0) {
       if (next.format === 'wc') {
         const first = components[0]!;

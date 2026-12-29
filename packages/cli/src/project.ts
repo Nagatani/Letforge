@@ -34,7 +34,7 @@ export interface Project extends Install {
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
 export function createProject(dir: string, format: Format, preset: PresetName, singlePreset = false): Project {
-  return { dir, format, preset, components: {}, sound: false, icons: [], animations: [], motion: false, iconSets: false, singlePreset, files: {} };
+  return { dir, format, preset, components: {}, sound: false, icons: [], animations: [], motion: false, inspector: false, iconSets: false, singlePreset, files: {} };
 }
 
 /** 書き出し先がプロジェクトの中にあることを確かめ、区切りを揃えて返す。 */
@@ -83,7 +83,7 @@ export function readProject(cwd: string): Project | null {
     throw broken('JSON の形式が正しくありません');
   }
   if (!isObject(data)) throw broken('オブジェクトではありません');
-  const { dir, format, preset, components, sound, icons, animations = [], motion, iconSets, singlePreset, files, check } = data;
+  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, files, check } = data;
   if (typeof dir !== 'string') throw broken('dir がありません');
   if (!FORMATS.includes(format as Format)) throw broken('format が正しくありません');
   if (!PRESET_NAMES.includes(preset as PresetName)) throw broken('preset が正しくありません');
@@ -104,6 +104,7 @@ export function readProject(cwd: string): Project | null {
     // 0.13.0 までに作った設定には animations と motion がない
     animations,
     motion: motion === true,
+    inspector: inspector === true,
     // 0.1.0 で作った設定には iconSets がない
     iconSets: iconSets === undefined ? icons.length > 0 : iconSets === true,
     singlePreset: singlePreset === true,

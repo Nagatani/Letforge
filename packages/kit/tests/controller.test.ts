@@ -46,6 +46,20 @@ describe('テーマの連動', () => {
     disconnect();
   });
 
+  it('押せる範囲は、指定したときだけ属性を変え、プリセットを変えても残る', () => {
+    const root = document.createElement('div');
+    root.dataset.density = 'auto';
+    const controller = createController({ engine: null });
+    const disconnect = controller.connect(root);
+    expect(root.dataset.density).toBe('auto');
+    controller.update({ density: 'touch' });
+    controller.setPreset('soft');
+    expect(root.dataset.density).toBe('touch');
+    expect(sanitizeSettings({ density: 'auto' })).toEqual({ density: 'auto' });
+    expect(sanitizeSettings({ density: 'tiny' })).toEqual({});
+    disconnect();
+  });
+
   it('個別の上書きは update で残り、setPreset で消える', () => {
     const { engine, state } = fakeEngine();
     const controller = createController({ engine });

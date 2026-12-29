@@ -76,6 +76,9 @@ describe('画面', () => {
     expect(command()).toMatch(/tgz add button modal toast --format react-modules --with-sound --with-icons$/);
     click('input[value="wc"]');
     expect(command()).toMatch(/tgz add button modal toast --format wc/);
+    click('label', '画面の校正パネルを付ける');
+    expect(command()).toMatch(/--with-inspector$/);
+    click('label', '画面の校正パネルを付ける');
     click('button', '選択を外す');
     expect(command()).toBe('部品・アイコン・動きのどれかを選んでください');
   });

@@ -18,6 +18,8 @@ export interface Install {
   animations: string[];
   /** 要素を動かすプリセットを含めるか。 */
   motion: boolean;
+  /** 画面の校正パネルを含めるか。 */
+  inspector: boolean;
   /** 部品の内側のアイコン（矢印や × など）も、描き方に合わせて切り替えるか。 */
   iconSets: boolean;
   /** 指定プリセットのアイコンセット・効果音テーマだけを含めるか。 */
@@ -31,10 +33,11 @@ export interface AddRequest {
   extraIcons: readonly string[];
   animations: readonly string[];
   motion: boolean;
+  inspector: boolean;
 }
 
 /** 導入済みの内容に、追加の依頼を重ねる。すでに配線した部品や音は外さない。 */
-export function merge(install: Install, { components, sound, icons, extraIcons, animations, motion }: AddRequest): Install {
+export function merge(install: Install, { components, sound, icons, extraIcons, animations, motion, inspector }: AddRequest): Install {
   const next = { ...install.components };
   const names = new Set([...install.icons, ...extraIcons]);
   for (const name of components) {
@@ -50,6 +53,7 @@ export function merge(install: Install, { components, sound, icons, extraIcons, 
     icons: [...names].sort(),
     animations: [...new Set([...install.animations, ...animations])].sort(),
     motion: install.motion || motion,
+    inspector: install.inspector || inspector,
     iconSets: install.iconSets || icons || names.size > 0,
   };
 }
@@ -382,7 +386,7 @@ ${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.l
 
 /** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */
 export function plan(sources: Sources, install: Install): Map<string, string> {
-  const { format, components, sound, icons, animations, motion } = install;
+  const { format, components, sound, icons, animations, motion, inspector } = install;
   const replaced = overrides(sources, install);
   const read = (id: string) => replaced.get(id) ?? sources.get(id);
 
@@ -397,6 +401,8 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
   if (animations.length > 0) {
     entries.push(format === 'wc' ? 'glyphlet/src/lib/svg/animations/index.ts' : 'glyphlet/src/lib/react/animations.tsx');
   }
+  // 公開する画面に混ざらないよう、index.ts からは読み込まない
+  if (inspector) entries.push('trellislet/src/guidelines/inspector.ts');
   if (motion) {
     entries.push('glyphlet/src/lib/motion/index.ts');
     if (sound) entries.push('kit/src/core/motion-sound.ts');
@@ -425,7 +431,9 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
       const found = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((candidate) => read(candidate) !== undefined);
       if (!found) throw new Error(`${id} が参照する ${specifier} がありません`);
       queue.add(found);
-      return external ? `${keyword}'${relativePath(target, targetOf(found)).replace(/\.tsx?$/, '')}'` : whole;
+      if (external) return `${keyword}'${relativePath(target, targetOf(found)).replace(/\.tsx?$/, '')}'`;
+      // 拡張子付きの import は、導入先の設定によっては型検査で誤りになる
+      return whole.replace(/\.tsx?'$/, "'");
     });
     files.set(target, code.replace(SOURCE_NOTE, ''));
   }

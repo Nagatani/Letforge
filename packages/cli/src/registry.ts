@@ -16,6 +16,7 @@ export const SOURCE_DIRS = [
   'kit/src',
   'plucklet/src/sound-engine',
   'trellislet/src/components',
+  'trellislet/src/guidelines',
   'trellislet/src/react-layer',
   'trellislet/src/theme',
   'trellislet/src/web-components',

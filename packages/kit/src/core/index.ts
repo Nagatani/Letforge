@@ -1,5 +1,7 @@
 export {
   TEXT_SIZES,
+  DENSITIES,
+  type Density,
   type TextSize,
   createController,
   sanitizeSettings,

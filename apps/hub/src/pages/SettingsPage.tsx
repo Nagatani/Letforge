@@ -179,7 +179,7 @@ export function SettingsPage() {
         </div>
       </form>
 
-      <Card
+      <Card headingLevel={2}
         className="danger-zone"
         title="設定を初期値に戻す"
         description="プロフィールと通知の設定が消えます。元に戻せません。"
