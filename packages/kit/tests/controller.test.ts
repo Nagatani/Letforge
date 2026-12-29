@@ -62,6 +62,33 @@ describe('テーマの連動', () => {
     expect(state.theme).toBe('retro');
   });
 
+  it('動きは UI に合わせ、個別に選べて、出入りの音も動きに合わせる', async () => {
+    const { engine, heard } = fakeEngine();
+    vi.useFakeTimers();
+    const controller = createController({ engine, soundMap: { 'modal.close': 'drop' } });
+    const disconnect = controller.connect();
+    const sounds = () => {
+      controller.emit('modal.open');
+      const first = heard();
+      controller.emit('modal.close');
+      return [...first, ...heard()];
+    };
+    expect(root.dataset.motion).toBe('minimal');
+    expect(sounds()).toEqual(['popupOpen', 'drop']); // soundMap がいちばん強い
+    controller.update({ ui: 'soft' });
+    expect(root.dataset.motion).toBe('soft');
+    expect(sounds()).toEqual(['popIn', 'drop']);
+    controller.update({ motion: 'none' });
+    expect(root.dataset).toMatchObject({ theme: 'soft', motion: 'none' });
+    expect(sounds()).toEqual(['popupOpen', 'drop']);
+    controller.setPreset('wa');
+    expect(root.dataset.motion).toBe('wa');
+    expect(sanitizeSettings({ motion: 'none' })).toEqual({ motion: 'none' });
+    expect(sanitizeSettings({ motion: 'bouncy' })).toEqual({});
+    disconnect();
+    vi.useRealTimers();
+  });
+
   it('mode: system は OS の設定に追従する', () => {
     let matches = true;
     let notify = () => {};

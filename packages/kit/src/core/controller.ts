@@ -1,7 +1,7 @@
 import { createDispatcher } from './dispatcher';
 import { engine as defaultEngine, SOUND_THEMES, type SoundId, type SoundPort, type SoundTheme } from './engine';
-import { EXPLICIT, priorityOf, SOUND_EVENTS, SPECIFIED, type SoundEvent, type SoundMap, type SoundSetting } from './events';
-import { ICON_VARIANTS, PRESETS, VARIANT_STROKE, type IconStyle, type IconVariant, type PresetName, type UiTheme } from './presets';
+import { EXPLICIT, MOTION_EVENTS, priorityOf, SOUND_EVENTS, SPECIFIED, type SoundEvent, type SoundMap, type SoundSetting } from './events';
+import { ICON_VARIANTS, MOTION_THEMES, PRESETS, VARIANT_STROKE, type IconStyle, type IconVariant, type MotionTheme, type PresetName, type UiTheme } from './presets';
 
 export type ModeSetting = 'light' | 'dark' | 'system';
 
@@ -9,13 +9,15 @@ export type ModeSetting = 'light' | 'dark' | 'system';
 export const TEXT_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 
-/** 利用者が選んだ設定。`ui` `icon` `sound` は、プリセットからの上書き。 */
+/** 利用者が選んだ設定。`ui` `icon` `sound` `motion` は、プリセットからの上書き。 */
 export interface LetforgeSettings {
   preset: PresetName;
   mode: ModeSetting;
   ui?: UiTheme;
   icon?: Partial<IconStyle>;
   sound?: SoundTheme;
+  /** 出入りの動き。省略時は `ui` に合わせる。`none` で止める。 */
+  motion?: MotionTheme;
   textSize: TextSize;
   muted: boolean;
   /** 0〜1 */
@@ -29,6 +31,7 @@ export interface LetforgeTheme {
   ui: UiTheme;
   icon: IconStyle;
   sound: SoundTheme;
+  motion: MotionTheme;
   textSize: TextSize;
   muted: boolean;
   volume: number;
@@ -54,7 +57,7 @@ export interface Controller {
   /** 接続前の状態。サーバー側での描画に使う。 */
   getInitialSnapshot(): Snapshot;
   subscribe(listener: () => void): () => void;
-  /** UI・アイコン・音をまとめて切り替える。個別の上書きは消える。明るさ、文字の大きさ、音量はそのまま。 */
+  /** UI・アイコン・音・動きをまとめて切り替える。個別の上書きは消える。明るさ、文字の大きさ、音量はそのまま。 */
   setPreset(preset: PresetName): void;
   /** 一部だけ変える。上書きをやめるには `undefined` を渡す。 */
   update(patch: Partial<LetforgeSettings>): void;
@@ -83,6 +86,7 @@ export function sanitizeSettings(input: unknown): Partial<LetforgeSettings> {
   if (MODES.includes(input.mode)) result.mode = input.mode as ModeSetting;
   if (isPreset(input.ui)) result.ui = input.ui;
   if ((SOUND_THEMES as readonly unknown[]).includes(input.sound)) result.sound = input.sound as SoundTheme;
+  if ((MOTION_THEMES as readonly unknown[]).includes(input.motion)) result.motion = input.motion as MotionTheme;
   if ((TEXT_SIZES as readonly unknown[]).includes(input.textSize)) result.textSize = input.textSize as TextSize;
   if (typeof input.muted === 'boolean') result.muted = input.muted;
   if (isWithin(input.volume, 0, 1)) result.volume = input.volume;
@@ -103,12 +107,14 @@ function resolveIcon(base: IconStyle, { variant = base.variant, strokeWidth }: P
 
 function resolve(settings: LetforgeSettings, systemDark: boolean): LetforgeTheme {
   const preset = PRESETS[settings.preset];
+  const ui = settings.ui ?? preset.ui;
   return {
     preset: settings.preset,
     mode: settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : settings.mode,
-    ui: settings.ui ?? preset.ui,
+    ui,
     icon: resolveIcon(preset.icon, settings.icon),
     sound: settings.sound ?? preset.sound,
+    motion: settings.motion ?? ui,
     textSize: settings.textSize,
     muted: settings.muted,
     volume: settings.volume,
@@ -147,6 +153,7 @@ export function createController(options: ControllerOptions = {}): Controller {
     target.dataset.theme = theme.ui;
     target.dataset.mode = theme.mode;
     target.dataset.textSize = theme.textSize;
+    target.dataset.motion = theme.motion;
     engine?.setTheme(theme.sound);
     engine?.setVolume(theme.volume);
     engine?.setMuted(theme.muted);
@@ -176,13 +183,13 @@ export function createController(options: ControllerOptions = {}): Controller {
       return () => listeners.delete(listener);
     },
     update,
-    setPreset: (preset) => update({ preset, ui: undefined, icon: undefined, sound: undefined }),
+    setPreset: (preset) => update({ preset, ui: undefined, icon: undefined, sound: undefined, motion: undefined }),
     toggleMute: () => update({ muted: !settings.muted }),
     play: (sound) => request(sound, EXPLICIT),
     emit(event, setting) {
       if (setting === false) return;
       const mapped = soundMap[event];
-      const sound = setting ?? (mapped === undefined ? SOUND_EVENTS[event] : mapped);
+      const sound = setting ?? (mapped === undefined ? (MOTION_EVENTS[snapshot.theme.motion]?.[event] ?? SOUND_EVENTS[event]) : mapped);
       const priority = priorityOf(event);
       if (sound !== null) request(sound, setting ? Math.max(priority, SPECIFIED) : priority);
     },

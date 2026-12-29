@@ -20,6 +20,7 @@ export * from './FileUpload';
 export * from './IconButton';
 export * from './Menu';
 export * from './Modal';
+export * from './Motion';
 export * from './NumberInput';
 export * from './Pagination';
 export * from './PinInput';

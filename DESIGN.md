@@ -24,7 +24,7 @@ scripts/             サブモジュールの状態確認と PR 作成の補助
 | | Plucklet | Glyphlet | Trellislet |
 | --- | --- | --- | --- |
 | 本体 | `src/sound-engine/` | `src/lib/react/` `src/lib/svg/` | `src/components/` `src/react-layer/` `src/web-components/` |
-| 規模 | 70 音 × 10 テーマ | アイコン 298 × 8 種の描き方、イラスト 34、アニメーション 22、動きのプリセット 45 | 59 種（React の 2 形式と Web Components） |
+| 規模 | 86 音 × 10 テーマ | アイコン 298 × 8 種の描き方、イラスト 34、アニメーション 22、動きのプリセット 45 | 59 種（React の 2 形式と Web Components） |
 | テーマの切り替え | `setTheme()`（エンジン全体） | `variant` などの props（1 個ずつ） | `data-theme` `data-mode` 属性 |
 | 実行時の依存 | なし | React（React 版のみ） | React 19（React 版のみ） |
 | 配布 | フォルダのコピー | フォルダのコピー | ファイルのコピー、書き出し CLI |
@@ -77,7 +77,7 @@ src/elements/   startLetforge()、<lf-icon>
 | `wa` | `wa` | Wa（線画に変えたときの線幅は 2） | `wa` |
 | `showa` | `showa` | Showa、線幅 2.25 | `vintage` |
 
-`ui` `icon` `sound` は個別に上書きできる。`setPreset()` は 3 つを揃える操作なので上書きを消す。
+`ui` `icon` `sound` と、出入りの動き `motion`（省略時は `ui` と同じ）は個別に上書きできる。`setPreset()` はこれらを揃える操作なので上書きを消す。
 上書きを残したまま変えるときは `update({ preset })` を使う。
 
 文字の大きさ（`textSize`）は読みやすさの設定なので、明るさや音量と同じくプリセットに含めない。`data-text-size` として反映する。
@@ -100,9 +100,18 @@ Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` �
 `fitIcon()` が描き方に合う大きさに直す。`retro` は 16px の倍数にそろえ、1 ドットを整数の画素にする。
 `organic` は筆のゆらぎがつぶれないよう 1.2 倍にし、線幅も 2.5 にする。
 
+### 動きは CSS、音は対応表
+
+モーダルや通知の出入りは Trellislet のトークン（`data-motion`）だけで動かし、kit は属性を付けるだけにする。JS で動かすと、React 2 形式と Web Components の 3 通りの実装が要り、`--with-motion` を付けない人にもプリセット一式を配ることになるため。
+
+- 動きは UI のテーマに合わせ、`motion` で上書きできる。プリセットを変えると上書きは消える。
+- 開閉の音は `core/events.ts` の `MOTION_EVENTS` で動きに合わせる。音色は `sound` のテーマが決めるので、動きと音色を別々に選んでも合う。`soundMap` と部品の `sound` はこれより強い。
+- 通知を閉じる音は、利用者が閉じたときだけ鳴らす。時間が来て消えるたびに鳴ると、作業の邪魔になる。
+- 要素を動かす `Motion` などの音は `core/motion-sound.ts` で決める。書いたときだけ鳴らす。画面を開くたびに鳴るのを防ぐため。
+
 ### 音とアイコンの接点は 3 ファイルに限る
 
-`core/engine.ts`、`react/icon-set.ts`、`elements/draw-icon.ts` だけが Plucklet と Glyphlet を import する。CLI は音やアイコンが不要なとき、
+`core/engine.ts`、`react/icon-set.ts`、`elements/draw-icon.ts` だけが Plucklet と Glyphlet を import する（ほかに、`--with-motion` と `--with-sound` の両方を付けたときだけコピーする `core/motion-sound.ts` と `react/Motion.tsx` がある）。CLI は音やアイコンが不要なとき、
 これらと `ui-icons.ts` を空の実装に差し替える。部品側に分岐は要らない。
 
 ## 5. CLI（`packages/cli`）

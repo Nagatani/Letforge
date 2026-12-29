@@ -21,8 +21,8 @@ describe('依存の維持', () => {
     }
   });
 
-  it('Plucklet と Glyphlet の import は、差し替え用の 3 ファイルに限る', () => {
+  it('Plucklet と Glyphlet の import は、差し替え用の 3 ファイルと、動きに音を付ける 2 ファイルに限る', () => {
     const boundary = files.filter((file) => importsOf(file).some((name) => /^(glyphlet|plucklet)/.test(name)));
-    expect(boundary.sort()).toEqual(['core/engine.ts', 'elements/draw-icon.ts', 'react/icon-set.ts']);
+    expect(boundary.sort()).toEqual(['core/engine.ts', 'core/motion-sound.ts', 'elements/draw-icon.ts', 'react/Motion.tsx', 'react/icon-set.ts']);
   });
 });

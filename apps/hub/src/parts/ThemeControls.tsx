@@ -1,6 +1,7 @@
-import { ICON_VARIANTS, PRESETS, PRESET_NAMES, SOUND_THEMES, TEXT_SIZES, type ModeSetting, type SoundTheme, type TextSize, type UiTheme } from '@letforge/kit';
-import { Button, Icon, Select, Slider, Switch, useLetforge } from '@letforge/kit/react';
-import { UndoIcon } from 'glyphlet/react/switchable';
+import { ICON_VARIANTS, MOTION_THEMES, PRESETS, PRESET_NAMES, SOUND_THEMES, TEXT_SIZES, type ModeSetting, type MotionTheme, type SoundTheme, type TextSize, type UiTheme } from '@letforge/kit';
+import { Button, Icon, Modal, Select, Slider, Switch, useLetforge } from '@letforge/kit/react';
+import { PlayIcon, UndoIcon } from 'glyphlet/react/switchable';
+import { useState } from 'react';
 import { hasStroke, ICON_LABEL, PRESET_LABEL, SOUND_LABEL } from '../lib/labels';
 
 const MODES: Array<{ value: ModeSetting; label: string }> = [
@@ -11,11 +12,12 @@ const MODES: Array<{ value: ModeSetting; label: string }> = [
 
 const TEXT_SIZE_LABEL: Record<TextSize, string> = { sm: '小', md: '標準', lg: '大', xl: '特大' };
 
-/** UI・アイコン・音を個別に上書きする操作。 */
+/** UI・アイコン・音・動きを個別に上書きする操作。 */
 export function ThemeControls() {
-  const { settings, ui, icon, sound, muted, volume, textSize, preset, update, setPreset } = useLetforge();
+  const { settings, ui, icon, sound, motion, muted, volume, textSize, preset, update, setPreset } = useLetforge();
+  const [trying, setTrying] = useState(false);
   const base = PRESETS[preset];
-  const changed = settings.ui !== undefined || settings.icon !== undefined || settings.sound !== undefined;
+  const changed = [settings.ui, settings.icon, settings.sound, settings.motion].some((value) => value !== undefined);
   return (
     <div className="form-grid">
       <Select
@@ -57,6 +59,12 @@ export function ThemeControls() {
         options={SOUND_THEMES.map((name) => ({ value: name, label: SOUND_LABEL[name] }))}
         onValueChange={(value) => update({ sound: value as SoundTheme })}
       />
+      <Select
+        label="出入りの動き"
+        value={motion}
+        options={MOTION_THEMES.map((name) => ({ value: name, label: name === 'none' ? '動かさない' : PRESET_LABEL[name] }))}
+        onValueChange={(value) => update({ motion: value as MotionTheme })}
+      />
       <Slider
         label="音量"
         value={Math.round(volume * 100)}
@@ -64,6 +72,9 @@ export function ThemeControls() {
         onValueChange={(value) => update({ volume: value / 100 })}
       />
       <Switch label="操作音を鳴らす" checked={!muted} onCheckedChange={(checked) => update({ muted: !checked })} />
+      <Button variant="outline" leadingIcon={<Icon of={PlayIcon} />} onClick={() => setTrying(true)}>
+        動きと音を試す
+      </Button>
       <Button
         variant="outline"
         sound="undo"
@@ -76,6 +87,13 @@ export function ThemeControls() {
       <p className="hint form-wide">
         {PRESET_LABEL[preset]} の既定：{PRESET_LABEL[base.ui]}、{ICON_LABEL[base.icon.variant]}{hasStroke(base.icon.variant) ? `（線幅 ${base.icon.strokeWidth}）` : ''}、{SOUND_LABEL[base.sound]}
       </p>
+      <Modal
+        open={trying}
+        onClose={() => setTrying(false)}
+        title="動きと音"
+        description="開くときと閉じるときの動きと音は、選んだテーマに合わせて変わります。"
+        footer={<Button onClick={() => setTrying(false)}>閉じる</Button>}
+      />
     </div>
   );
 }

@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.14.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.15.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -31,7 +31,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.14.0.tgz add button modal --w
 | `--with-icons` | 関連するアイコンをコピーし、部品に組み込む |
 | `--icons trash,bell` | アイコンを名前で追加する |
 | `--animations loader-ring,typing` | CSS アニメーションの絵を名前で追加する |
-| `--with-motion` | 要素を動かすプリセット（45 種）と、React では `Motion` `Presence` をコピーする |
+| `--with-motion` | 要素を動かすプリセット（45 種）と、React では `Motion` `Presence` をコピーする。`--with-sound` と一緒なら、動きに合う音も付けられる |
 | `--all` | すべての部品をコピーする |
 
 ### `init` と `add` に共通の指定
@@ -70,7 +70,11 @@ function DeleteButton() {
 
 `theme/base.css` も読み込むと、`body` や `h1`〜`h6` などの素の HTML に、テーマに合った既定の書体と大きさが付きます（任意）。文字の大きさは `update({ textSize: 'lg' })` で変えられ、部品の高さも連動します（`sm` / `md` / `lg` / `xl`）。
 
-### 動きを付ける
+### モーダルや通知の動き
+
+モーダル・ドロワー・通知・メニューなどは、テーマに合った動きで出入りします。オプションは要りません。`update({ motion: 'soft' })` で動きだけを変え、`update({ motion: 'none' })` で止められます。HTML に直接書くなら `data-motion` です。長さや距離はトークンで調整できます（[Trellislet の README](https://github.com/Nagatani/Trellislet#動き)）。
+
+### 要素に動きを付ける
 
 `--with-motion` を付けると、登場や退場の動きを加えられます。緩急は[カタログ](https://nagatani.github.io/Glyphlet/)の「動き」で試せます。
 
@@ -83,7 +87,18 @@ import { animate, LoaderRingAnimation, Presence, spring } from './letforge';
 animate(badge, 'zoom-in', { easing: spring({ bounce: 0.5 }) });
 ```
 
-Web Components 版では `animate()` と `renderAnimation()` を使います。指定の一覧は [Glyphlet の README](https://github.com/Nagatani/Glyphlet#動きのプリセット) にあります。
+`--with-sound` も付けると、着地や跳ね返りの拍に合う音を鳴らせます。`sound` を書いたときだけ鳴り、くり返しの動きには音がありません。
+
+```tsx
+<Presence show={open} enter="pop-in" exit="pop-out" sound>…</Presence>
+<Motion preset="tada" sound>…</Motion>
+
+const { ref, play } = useMotion();
+play('shake', { sound: true });     // 動きに合う音
+play('shake', { sound: 'error' });  // 音を選ぶ
+```
+
+Web Components 版では `animate()` と `renderAnimation()` を使い、音も鳴らすときは `animateWithSound(card, 'pop-in')` を使います。指定の一覧は [Glyphlet の README](https://github.com/Nagatani/Glyphlet#動きのプリセット) にあります。
 
 ### Web Components
 
@@ -143,7 +158,7 @@ TypeScript と CSS を扱えるバンドラー（Vite など）が必要です�
 - 導入した内容は `letforge.json` に記録されます。コミットしてください。
 - **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは `--force` を付けます。
 - 1 つのプロジェクトで形式は混ぜられません。
-- `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（70 音 × 10 テーマ）。
+- `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（86 音 × 10 テーマ）。
 - テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
   - 実行時にほかのプリセットや効果音テーマへ切り替えないでください（`setPreset()` や `update({ sound })` など）。含まれていない音を鳴らそうとして例外になります。設定をブラウザーに保存している場合は、以前のプリセットが復元されないよう `storageKey` も変えてください。
   - あとからプリセットを変えるときは `letforge add <部品> --preset <名前>` を実行します。React 版では `LetforgeProvider` の `initial` も同じ名前に変えてください。

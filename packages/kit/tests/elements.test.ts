@@ -119,6 +119,17 @@ describe('Web Components の音', () => {
     expect(heard()).toEqual(['trash']);
   });
 
+  it('tl-toast は、利用者が閉じたときだけ鳴る', async () => {
+    const { heard } = start('<tl-toast></tl-toast>');
+    const region = $('tl-toast') as HTMLElementTagNameMap['tl-toast'];
+    region.toast({ title: 'x' });
+    await after(heard);
+    inner(region, '[aria-label="通知を閉じる"]').click();
+    expect(await after(heard)).toEqual(['vanish']);
+    region.dismiss(region.toast({ title: 'y' }));
+    expect(await after(heard)).toEqual(['message']);
+  });
+
   it('音を持つ部品は、どの要素でも配線されている', () => {
     const source = readFileSync('src/elements/connect-sounds.ts', 'utf8');
     const own = ['icon-button', 'text-input', 'progress-bar'];
