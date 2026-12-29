@@ -77,6 +77,8 @@ export interface Result {
   updated: string[];
   /** 利用者が編集していたため、書き換えなかったファイル。 */
   kept: string[];
+  /** 以前に書き出したが、今の構成では使わないファイル。消さずに知らせる。 */
+  unused: string[];
 }
 
 /** ファイルを書き出す。利用者が編集したものは、`force` がなければ残す。 */
@@ -86,7 +88,8 @@ export function writeFiles(
   files: ReadonlyMap<string, string>,
   { force = false, dryRun = false } = {},
 ): Result {
-  const result: Result = { created: [], updated: [], kept: [] };
+  const unused = Object.keys(project.files).filter((name) => !files.has(name) && existsSync(join(cwd, project.dir, name)));
+  const result: Result = { created: [], updated: [], kept: [], unused };
   const hashes = { ...project.files };
   for (const [name, code] of files) {
     const path = join(cwd, project.dir, name);

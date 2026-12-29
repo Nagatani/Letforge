@@ -84,7 +84,7 @@ interface CommonValues {
 }
 
 /** 既存の設定を読むか、なければ指定に沿って新しく用意する。 */
-function openProject(values: CommonValues): { cwd: string; project: Project; isNew: boolean } {
+function openProject(values: CommonValues): { cwd: string; project: Project; isNew: boolean; presetChanged: boolean } {
   const cwd = resolve(values.cwd ?? '.');
   if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new UsageError(`フォルダがありません: ${cwd}`);
   const format = oneOf<Format>('--format', values.format, FORMATS);
@@ -97,6 +97,7 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
       cwd,
       project: createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal', singlePreset),
       isNew: true,
+      presetChanged: false,
     };
   }
   checkIcons(existing.icons);
@@ -116,6 +117,7 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
       singlePreset: singlePreset || existing.singlePreset === true,
     },
     isNew: false,
+    presetChanged: preset !== undefined && preset !== existing.preset,
   };
 }
 
@@ -132,6 +134,19 @@ function report({ log, warn }: Output, project: Project, { created, updated, kep
   for (const name of kept) warn(`編集済みのため残しました: ${project.dir}/${name}（上書きするには --force）`);
   const summary = `追加 ${created.length}、更新 ${updated.length}${kept.length > 0 ? `、維持 ${kept.length}` : ''}`;
   log(dryRun ? `${summary}（--dry-run のため書き込んでいません）` : `${project.dir} に書き出しました（${summary}）`);
+}
+
+/** `--single-preset` で固定したときの注意と、使わなくなったファイルを知らせる。 */
+function singlePresetGuide({ log }: Output, project: Project, { unused }: Result, presetChanged: boolean) {
+  if (!project.singlePreset) return;
+  log(`\n${project.preset} に固定しています（--single-preset）。実行時にほかのプリセットや効果音テーマへ切り替えないでください。音の再生で例外になります。`);
+  if (presetChanged && project.format !== 'wc') {
+    log(`LetforgeProvider の initial も { preset: '${project.preset}' } に変えてください。`);
+  }
+  if (unused.length > 0) {
+    log(`今の構成では使わないファイルが残っています。自分のコードから読み込んでいなければ削除できます:`);
+    for (const name of unused) log(`  ${project.dir}/${name}`);
+  }
 }
 
 const importPath = (project: Project) => `./${project.dir.replace(/^src\//, '')}`;
@@ -155,9 +170,10 @@ function initGuide(project: Project): string {
 function init(args: string[], output: Output): number {
   const { values, positionals } = parse(args, COMMON);
   if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
-  const { cwd, project } = openProject(values);
+  const { cwd, project, presetChanged } = openProject(values);
   const result = writeFiles(cwd, project, plan(readSources(), project), { force: values.force, dryRun: values['dry-run'] });
   report(output, project, result, values['dry-run']);
+  singlePresetGuide(output, project, result, presetChanged);
   if (!values['dry-run']) output.log(initGuide(project));
   return result.kept.length > 0 ? 1 : 0;
 }
@@ -186,7 +202,7 @@ export function parseAdd(args: string[]) {
 
 function add(args: string[], output: Output): number {
   const { values, request } = parseAdd(args);
-  const { cwd, project, isNew } = openProject(values);
+  const { cwd, project, isNew, presetChanged } = openProject(values);
   const sources = readSources();
   const components = values.all ? COMPONENT_NAMES : request.components;
   checkIcons(request.extraIcons);
@@ -195,6 +211,7 @@ function add(args: string[], output: Output): number {
   const dryRun = values['dry-run'];
   const result = writeFiles(cwd, next, plan(sources, next), { force: values.force, dryRun });
   report(output, next, result, dryRun);
+  singlePresetGuide(output, next, result, presetChanged);
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
     if (components.length > 0) {

@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.11.1.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.11.2.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -128,3 +128,7 @@ TypeScript と CSS を扱えるバンドラー（Vite など）が必要です�
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（70 音 × 10 テーマ）。
 - テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
+  - 実行時にほかのプリセットや効果音テーマへ切り替えないでください（`setPreset()` や `update({ sound })` など）。含まれていない音を鳴らそうとして例外になります。設定をブラウザーに保存している場合は、以前のプリセットが復元されないよう `storageKey` も変えてください。
+  - あとからプリセットを変えるときは `letforge add <部品> --preset <名前>` を実行します。React 版では `LetforgeProvider` の `initial` も同じ名前に変えてください。
+  - 使わなくなったアイコンセットや効果音テーマのファイルは、自動では消しません。コマンドの最後に一覧が出るので、自分のコードから読み込んでいなければ削除してください。
+  - 切り替えられる構成に戻すときは、`letforge.json` の `singlePreset` を `false` にして `letforge add <部品>` を実行します。
