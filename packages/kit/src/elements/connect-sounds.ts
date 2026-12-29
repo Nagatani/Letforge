@@ -84,7 +84,9 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
   listen('tl-toggle', ({ detail }, host) => {
     emit(detail.open ? 'section.open' : 'section.close', settingOf(host.closest('[data-sound]') ?? host));
   });
-  listen('tl-close', (_event, host) => {
+  listen('tl-close', ({ detail }, host) => {
+    // 時間が来て消えるときは、作業の邪魔をしないよう鳴らさない
+    if (host.localName === 'tl-toast' && detail.reason !== 'timeout') emit('toast.close', settingOf(host) === false ? false : undefined);
     if (host.localName === 'tl-alert' || host.localName === 'tl-banner') emit('alert.close', settingOf(host));
   });
 

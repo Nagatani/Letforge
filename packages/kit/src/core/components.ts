@@ -39,7 +39,7 @@ export const COMPONENTS = {
   drawer: { label: 'ドロワー', events: ['drawer.open', 'drawer.close'], roles: [], related: ['menu'] },
   toast: {
     label: 'トースト',
-    events: ['toast.neutral', 'toast.success', 'toast.warning', 'toast.danger'],
+    events: ['toast.neutral', 'toast.success', 'toast.warning', 'toast.danger', 'toast.close'],
     roles: ['info', 'success', 'warning', 'danger'],
     related: [],
   },

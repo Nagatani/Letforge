@@ -10,7 +10,7 @@ import { FORMATS, type Format } from '../src/names.ts';
 import { createApp, letforge } from './helpers.ts';
 
 const exec = promisify(execFile);
-const FLAGS = [[], ['--with-sound'], ['--with-icons'], ['--with-sound', '--with-icons', '--with-motion', '--animations', 'loader-ring,progress-ring']];
+const FLAGS = [[], ['--with-sound'], ['--with-icons', '--with-motion'], ['--with-sound', '--with-icons', '--with-motion', '--animations', 'loader-ring,progress-ring']];
 const TSC = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
 
 // 導入先でもっとも多い、Vite のひな型相当の設定
@@ -174,6 +174,34 @@ console.log(Button, TrashIcon);`,
     expect(code).toContain('gl-loader-ring');
     expect(code).toContain('fade-up');
     expect(code).not.toContain('react');
+  });
+
+  it.each(FORMATS)('%s：動きと音を両方入れると、拍の合う音が付く', async (format) => {
+    const app = createApp();
+    letforge(app, 'add', '--with-motion', '--format', format);
+    expect(await load(app)).not.toHaveProperty('animateWithSound');
+    const both = createApp();
+    letforge(both, 'add', 'button', '--with-motion', '--with-sound', '--format', format);
+    const index = await load(both);
+    const heard = await listen(both);
+    const el = document.body.appendChild(document.createElement('div'));
+    if (format === 'wc') {
+      index.animateWithSound(el, 'pop-in');
+      expect(await heard()).toEqual(['popIn']);
+      index.animateWithSound(el, 'spin');
+      index.animate(el, 'pop-in');
+      expect(await heard()).toEqual([]);
+      index.letforge.stop();
+      return;
+    }
+    const { act, createElement: h } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const root = createRoot(el);
+    act(() => root.render(h(index.LetforgeProvider, null, h(index.Motion, { preset: 'tada', sound: true }))));
+    expect(await heard()).toEqual(['tada']);
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
   });
 
   it('音を付けなければ、効果音エンジンは含まれない', async () => {

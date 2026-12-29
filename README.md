@@ -8,7 +8,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 | --- | --- | --- |
 | UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 59 種の部品を React と Web Components で（8 テーマ） |
 | アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 298 種 × 8 種の描き方、イラスト 34 種、CSS アニメーション 22 種、動きのプリセット 45 種 |
-| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 70 音 × 10 テーマ |
+| 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 86 音 × 10 テーマ |
 
 | プリセット | UI | アイコン | 効果音 |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.14.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.15.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
@@ -45,13 +45,16 @@ import { Button, LetforgeProvider, Switch, useLetforge, useToast } from './letfo
 <Switch label="通知" sound={false} />                   {/* 無音にする */}
 
 const { setPreset, update, toggleMute, play } = useLetforge();
-setPreset('brutal');                       // UI・アイコン・音をまとめて切り替える
+setPreset('brutal');                       // UI・アイコン・音・動きをまとめて切り替える
 update({ sound: 'cyberpunk', volume: 0.5 }); // 音だけを上書きする
+update({ motion: 'soft' });                 // 出入りの動きだけを変える（'none' で止める）
 update({ textSize: 'lg' });                 // 文字の大きさ（sm / md / lg / xl）。部品の高さも変わる
 ```
 
 - 押す、切り替える、開閉する、通知を出す、といった操作に、意味に合う音が付きます。
 - 音色は `modern`、`organic`、`retro`、`cyberpunk`、`felt`（弱音のピアノ）、`mechanical`（タイプライターと小さなベル）、`wa`（琴や拍子木）、`crystal`（グラスと風鈴）、`vintage`（黒電話と昭和の家電）、`dream`（丸いシンセ）の 10 種です。`crystal` と `dream` はプリセットには入っておらず、`update({ sound: 'dream' })` のように選びます。
+- モーダル・ドロワー・通知・メニューなどは、テーマに合った動きで出入りします。`soft` は弾み、`brutal` はこま送り、`wa` は霞のように現れます。モーダルを開閉する音と、通知を閉じる音も、動きに合わせて変わります。OS の「視差効果を減らす」設定では動きません。
+- 自分の要素には、`--with-motion` で入る `Motion` と `Presence` に `sound` を付けると、拍の合う音が鳴ります。
 - 同時に起きた音は、もっとも大事な 1 つだけが鳴ります。
 - ブラウザの制限により、最初のクリックやキー入力までは音が鳴りません。
 

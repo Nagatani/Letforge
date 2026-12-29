@@ -66,7 +66,7 @@ export function HomePage() {
       </section>
       <section className="section" aria-labelledby="mix">
         <h2 id="mix">組み合わせを変える</h2>
-        <p className="hint">プリセットを土台に、UI・アイコン・音を個別に上書きできます。</p>
+        <p className="hint">プリセットを土台に、UI・アイコン・音・動きを個別に上書きできます。</p>
         <Card>
           <ThemeControls />
         </Card>

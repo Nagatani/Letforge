@@ -3,6 +3,9 @@ import type { SoundTheme } from './engine';
 export type UiTheme = 'minimal' | 'soft' | 'brutal' | 'formal' | 'classic' | 'cyber' | 'wa' | 'showa';
 export type PresetName = UiTheme;
 
+/** モーダルや通知の出入りの動き。テーマと同じ名前で選び、`none` で止める。 */
+export type MotionTheme = UiTheme | 'none';
+
 /** アイコンの描き方。`modern` から後ろは、音色に合わせて描いたセット（`showa` は音色 `vintage`、ほかは同じ名前の音色）。 */
 export const ICON_VARIANTS = ['outline', 'duotone', 'modern', 'organic', 'retro', 'cyberpunk', 'wa', 'showa'] as const;
 export type IconVariant = (typeof ICON_VARIANTS)[number];
@@ -49,3 +52,5 @@ export const PRESETS: Readonly<Record<PresetName, Preset>> = {
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];
+
+export const MOTION_THEMES: readonly MotionTheme[] = [...PRESET_NAMES, 'none'];

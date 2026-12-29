@@ -7,7 +7,7 @@ import { roleIcon } from './role-icon';
 export { ToastProvider };
 
 export interface ToastOptions extends BaseToastOptions {
-  /** 出したときの音。省略時は variant に応じた音、`false` で無音。loading 中は鳴らさない。 */
+  /** 出したときの音。省略時は variant に応じた音、`false` で閉じるときも無音。loading 中は鳴らさない。 */
   sound?: SoundSetting;
 }
 
@@ -26,7 +26,15 @@ export function useToast(): ToastApi {
       toast({ sound, ...options }) {
         const { variant = 'neutral', loading, icon = roleIcon(variant === 'neutral' ? 'info' : variant) } = options;
         if (!loading) emit(`toast.${variant}`, sound);
-        return toast({ ...options, icon });
+        return toast({
+          ...options,
+          icon,
+          onClose(reason) {
+            // 時間が来て消えるときは、作業の邪魔をしないよう鳴らさない
+            if (reason !== 'timeout') emit('toast.close', sound === false ? false : undefined);
+            options.onClose?.(reason);
+          },
+        });
       },
     }),
     [toast, dismiss, emit],

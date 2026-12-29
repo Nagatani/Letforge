@@ -97,6 +97,8 @@ function relativePath(from: string, to: string): string {
 function packageEntry(specifier: string, format: Format): string | undefined {
   if (specifier === 'plucklet') return 'plucklet/src/sound-engine/index.ts';
   if (specifier === 'glyphlet/react/switchable') return 'glyphlet/src/lib/react/switchable.tsx';
+  if (specifier === 'glyphlet/motion') return 'glyphlet/src/lib/motion/index.ts';
+  if (specifier === 'glyphlet/motion/react') return 'glyphlet/src/lib/motion/react.tsx';
   if (specifier === 'glyphlet/svg') return 'glyphlet/src/lib/svg/index.ts';
   if (specifier === 'glyphlet/svg/sets') return 'glyphlet/src/lib/svg/sets/index.ts';
   const element = specifier.match(/^trellislet\/web-components\/([\w/-]+)$/)?.[1];
@@ -350,18 +352,21 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
 
 const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
 
-function indexSource({ format, preset, components, icons, animations, motion }: Install): string {
+function indexSource({ format, preset, components, sound, icons, animations, motion }: Install): string {
   const motionExport = motion ? "export * from './motion/index';\n" : '';
   const names = Object.keys(components).sort() as ComponentName[];
   if (format === 'wc') {
     const elements = [...new Set(names.map(elementName))].map((name) => `import './web-components/${name}';\n`);
-    return `${INDEX_NOTE}import { startLetforge } from './kit/elements/index';
+    return `${INDEX_NOTE}${motion && sound ? "import { createSoundMotion } from './kit/core/motion-sound';\n" : ''}import { startLetforge } from './kit/elements/index';
 ${elements.join('')}
 export * from './kit/elements/index';
 ${animations.length > 0 ? "export * from './icons/animations/index';\n" : ''}${motionExport}
 /** 読み込むと、ページ全体の tl-* 要素にテーマ・音・アイコンの連動が付く。 */
 export const letforge = startLetforge({ initial: { preset: '${preset}' } });
-`;
+${
+      motion && sound ? `
+/** 動きと、拍の合う音を同時に出す。 */\nexport const animateWithSound = createSoundMotion(letforge);\n` : ''
+    }`;
   }
   const dir = format === 'react-layer' ? 'react-layer' : 'components';
   return `${INDEX_NOTE}export { PRESET_NAMES, PRESETS } from './kit/core/presets';
@@ -369,7 +374,7 @@ export { useLetforge, useSound } from './kit/react/context';
 export { Icon, IconLabel } from './kit/react/Icon';
 export { LetforgeProvider } from './kit/react/LetforgeProvider';
 ${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.length > 0 ? "export * from './icons/animations';\n" : ''}${
-    motion ? `${motionExport}export * from './motion/react';\n` : ''
+    motion ? `${motionExport}export * from './${sound ? 'kit/react/Motion' : 'motion/react'}';\n` : ''
   }${names
     .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
     .join('')}`;
@@ -377,7 +382,7 @@ ${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.l
 
 /** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */
 export function plan(sources: Sources, install: Install): Map<string, string> {
-  const { format, components, icons, animations, motion } = install;
+  const { format, components, sound, icons, animations, motion } = install;
   const replaced = overrides(sources, install);
   const read = (id: string) => replaced.get(id) ?? sources.get(id);
 
@@ -392,7 +397,11 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
   if (animations.length > 0) {
     entries.push(format === 'wc' ? 'glyphlet/src/lib/svg/animations/index.ts' : 'glyphlet/src/lib/react/animations.tsx');
   }
-  if (motion) entries.push(format === 'wc' ? 'glyphlet/src/lib/motion/index.ts' : 'glyphlet/src/lib/motion/react.tsx', 'glyphlet/src/lib/motion/index.ts');
+  if (motion) {
+    entries.push('glyphlet/src/lib/motion/index.ts');
+    if (sound) entries.push('kit/src/core/motion-sound.ts');
+    if (format !== 'wc') entries.push(sound ? 'kit/src/react/Motion.tsx' : 'glyphlet/src/lib/motion/react.tsx');
+  }
   for (const [name, { wired }] of Object.entries(components) as Array<[ComponentName, { wired: boolean }]>) {
     entries.push(
       format === 'wc'
