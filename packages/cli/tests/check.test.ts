@@ -99,6 +99,14 @@ describe('check', () => {
     expect(letforge(join(import.meta.dirname, '../../../apps/hub'), 'check', '--strict').output).toMatch(/^問題は見つかりませんでした/);
   });
 
+  it('ひな形は、置いたままで推奨まで満たす', () => {
+    const app = createApp();
+    letforge(app, 'add', '--templates', 'login,list,detail,form,settings,dashboard');
+    const { code, output } = letforge(app, 'check', '--strict');
+    expect(output).toContain('問題は見つかりませんでした（8 ファイル）');
+    expect(code).toBe(0);
+  });
+
   it('規則の一覧を表示する', () => {
     const lines: string[] = [];
     expect(run(['list', 'rules'], { log: (text) => void lines.push(text), warn: () => {} })).toBe(0);

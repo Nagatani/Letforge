@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
+import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { checkProject, formatFindings, guideFor, LEVELS, writeGuide } from './check.ts';
 import { COMPONENT_NAMES, componentName, FORMATS, pascal, type Format } from './names.ts';
@@ -18,13 +19,14 @@ import {
   type Result,
 } from './project.ts';
 import { describe, readSources } from './registry.ts';
+import { templateComponents, templatesDir, writeTemplates } from './templates.ts';
 
 const HELP = `letforge — UI・アイコン・効果音を、必要な分だけプロジェクトへコピーする
 
 使い方
   letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
   letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
-  letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / rules
+  letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / templates / rules
   letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
   letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
 
@@ -45,6 +47,8 @@ add
                      CSS アニメーションの絵（読み込み中など）を名前で追加する
   --with-motion      要素を動かすプリセットと、その部品をコピーする
   --with-inspector   画面の校正パネルをコピーする（開発中だけ読み込む）
+  --templates <名前,...>
+                     画面のひな形と、それが使う部品をコピーする（React のみ）
   --all              すべての部品をコピーする
 
 list
@@ -193,6 +197,19 @@ const inspectorGuide = (project: Project) => `
   }
 `;
 
+const templateGuide = (project: Project, file: string) => `
+ひな形は、通知を出せるように ToastProvider の中で使います:
+
+  import { ToastProvider } from '${importPath(project)}';
+  import { ${file} } from './${templatesDir(project.dir).replace(/^src\//, '')}/${file}';
+
+  <ToastProvider>
+    <${file} />
+  </ToastProvider>
+
+見本のデータと処理は、props で渡すか、ファイルを書き換えて置き換えてください。
+`;
+
 function init(args: string[], output: Output): number {
   const { values, positionals } = parse(args, COMMON);
   if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
@@ -214,6 +231,7 @@ export function parseAdd(args: string[]) {
     animations: { type: 'string' },
     'with-motion': { type: 'boolean', default: false },
     'with-inspector': { type: 'boolean', default: false },
+    templates: { type: 'string' },
     all: { type: 'boolean', default: false },
   });
   const unknown = positionals.filter((name) => !componentName(name));
@@ -224,30 +242,46 @@ export function parseAdd(args: string[]) {
   const animations = split(values.animations);
   const motion = values['with-motion'];
   const inspector = values['with-inspector'];
+  const templates = [...new Set(split(values.templates))];
+  const unknownTemplates = templates.filter((name) => !TEMPLATES.some((item) => item.name === name));
+  if (unknownTemplates.length > 0) {
+    throw new UsageError(`ひな形が見つかりません: ${unknownTemplates.join(', ')}\n使える名前: ${TEMPLATES.map(({ name }) => name).join(', ')}`);
+  }
   const components = [...new Set(positionals.map((name) => componentName(name)!))];
-  if (!values.all && components.length === 0 && extraIcons.length === 0 && animations.length === 0 && !motion && !inspector) {
+  if (!values.all && components.length === 0 && extraIcons.length === 0 && animations.length === 0 && !motion && !inspector && templates.length === 0) {
     throw new UsageError('部品を指定してください。例: letforge add button modal（すべてなら --all）');
   }
   const request: AddRequest = { components, sound: values['with-sound'], icons: values['with-icons'], extraIcons, animations, motion, inspector };
-  return { values, request };
+  return { values, request, templates };
 }
 
 function add(args: string[], output: Output): number {
-  const { values, request } = parseAdd(args);
+  const { values, request, templates } = parseAdd(args);
   const { cwd, project, isNew, presetChanged } = openProject(values);
   const sources = readSources();
-  const components = values.all ? COMPONENT_NAMES : request.components;
+  if (templates.length > 0 && project.format === 'wc') {
+    throw new UsageError('画面のひな形は React 版だけにあります。--format react-modules か react-layer で使ってください');
+  }
+  const screens = TEMPLATES.filter(({ name }) => templates.includes(name));
+  const components = values.all
+    ? COMPONENT_NAMES
+    : [...new Set([...request.components, ...screens.flatMap(({ file }) => templateComponents(sources, file))])];
   checkAssets({ icons: request.extraIcons, animations: request.animations });
 
   const next: Project = { ...project, ...merge(project, { ...request, components }) };
   const dryRun = values['dry-run'];
   const result = writeFiles(cwd, next, plan(sources, next), { force: values.force, dryRun });
   report(output, next, result, dryRun);
+  const placed = writeTemplates(cwd, next.dir, templates, sources, { force: values.force, dryRun });
+  for (const path of placed.created) output.log(`  ひな形 ${path}`);
+  for (const path of placed.updated) output.log(`  ひな形を上書き ${path}`);
+  for (const path of placed.kept) output.warn(`既にあるため残しました: ${path}（上書きするには --force）`);
   singlePresetGuide(output, next, result, presetChanged);
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
     if (request.inspector) output.log(inspectorGuide(next));
-    if (components.length > 0) {
+    if (screens.length > 0) output.log(templateGuide(next, screens[0]!.file));
+    else if (components.length > 0) {
       if (next.format === 'wc') {
         const first = components[0]!;
         const tag = componentName(first);
@@ -263,7 +297,7 @@ function add(args: string[], output: Output): number {
       }
     }
   }
-  return result.kept.length > 0 ? 1 : 0;
+  return result.kept.length + placed.kept.length > 0 ? 1 : 0;
 }
 
 /** 全角を 2 桁と数えて、右側を空白で埋める。 */
@@ -277,7 +311,7 @@ function list(args: string[], { log }: Output): number {
     json: { type: 'boolean', default: false },
     wc: { type: 'boolean', default: false },
   });
-  const kinds = ['components', 'icons', 'sounds', 'animations', 'motions', 'rules'] as const;
+  const kinds = ['components', 'icons', 'sounds', 'animations', 'motions', 'templates', 'rules'] as const;
   const kind = oneOf('種類', positionals[0], kinds);
   const catalog = describe(readSources());
   if (values.json) {
@@ -304,7 +338,7 @@ function list(args: string[], { log }: Output): number {
     }
     log('');
   }
-  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音'], ['animations', 'アニメーション'], ['motions', '動きのプリセット'], ['rules', 'デザインの規則']] as const) {
+  for (const [key, title] of [['icons', 'アイコン'], ['sounds', '効果音'], ['animations', 'アニメーション'], ['motions', '動きのプリセット'], ['templates', '画面のひな形'], ['rules', 'デザインの規則']] as const) {
     if (kind && kind !== key) continue;
     log(`${title}（${catalog[key].length}）\n`);
     for (const item of catalog[key]) {

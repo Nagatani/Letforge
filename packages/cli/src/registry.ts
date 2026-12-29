@@ -7,8 +7,10 @@ import { SOUND_EVENTS } from '../../kit/src/core/events.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
 import { CATEGORIES, SOUNDS } from '../../plucklet/src/sound-engine/catalog.ts';
 import { RULES } from '../../trellislet/src/guidelines/rules.ts';
+import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import { COMPONENT_NAMES, elementName, FORMATS, pascal, type Format } from './names.ts';
 import type { Sources } from './plan.ts';
+import { templateComponents } from './templates.ts';
 
 /** 原本として使うフォルダ。`packages/` からの相対パス。 */
 export const SOURCE_DIRS = [
@@ -18,6 +20,7 @@ export const SOURCE_DIRS = [
   'trellislet/src/components',
   'trellislet/src/guidelines',
   'trellislet/src/react-layer',
+  'trellislet/src/templates',
   'trellislet/src/theme',
   'trellislet/src/web-components',
 ];
@@ -74,6 +77,7 @@ export interface Catalog {
   sounds: Array<{ name: string; label: string; category: string }>;
   animations: Array<{ name: string; label: string }>;
   motions: Array<{ name: string; label: string }>;
+  templates: Array<{ name: string; label: string; summary: string; components: string[] }>;
   rules: Array<{ name: string; label: string; level: 'error' | 'warn'; url: string }>;
 }
 
@@ -138,6 +142,7 @@ export function describe(sources: Sources): Catalog {
     })),
     animations: animationCatalog.map(({ name, label }) => ({ name, label })),
     motions: motionCatalog.map(({ name, label }) => ({ name, label })),
+    templates: TEMPLATES.map(({ name, file, label, summary }) => ({ name, label, summary, components: templateComponents(sources, file) })),
     rules: Object.entries(RULES).map(([name, { title, level, ref }]) => ({ name, label: title, level, url: ref.url })),
   };
 }

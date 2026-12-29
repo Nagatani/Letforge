@@ -130,10 +130,12 @@ Web Components 版は `startLetforge()` が `setIcons()` を呼ぶ。`outline` �
   motion/              --with-motion のとき。動きのプリセット一式
   guidelines/          --with-inspector のとき。画面の校正パネル（index.ts からは読み込まない）
   kit/                 テーマの切り替えと、音・アイコンの配線
+<dir> の隣の screens/  --templates のとき。画面のひな形
 letforge.json          導入済みの内容と、書き出したファイルのハッシュ
 ```
 
 - **編集したファイルは上書きしない**。書き出した時点のハッシュと違えば残し、`--force` のときだけ上書きする。
+- **ひな形は letforge.json に記録しない**。置いた後は利用者のファイルなので、更新の対象にも、編集の検出の対象にもしない。使う部品は import 文から求める。
 - **1 フォルダ 1 形式**。React の 2 形式と Web Components は混ぜない。
 - アイコンは 1 個単位で抜き出す。効果音はテーマ間で音量を揃えてあるので、エンジンを丸ごとコピーする。
 - 配布用のビルドは、型を取り除いた JavaScript と原本を 1 つの tarball にまとめる。ハブと同じ場所に置き、

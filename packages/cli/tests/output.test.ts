@@ -49,7 +49,8 @@ describe('型検査', () => {
   const cases = FORMATS.flatMap((format) => FLAGS.map((flags) => ({ format, flags })));
   it.each(cases)('$format $flags の全部品が通る', async ({ format, flags }) => {
     const app = createApp();
-    expect(letforge(app, 'add', '--all', '--format', format, ...flags).code).toBe(0);
+    const templates = format === 'wc' ? [] : ['--templates', 'login,list,detail,form,settings,dashboard'];
+    expect(letforge(app, 'add', '--all', '--format', format, ...flags, ...templates).code).toBe(0);
     writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(TSCONFIG));
     expect(await check(app)).toEqual({ code: 0, output: '' });
   });

@@ -74,13 +74,17 @@ describe('画面', () => {
     open('#/builder');
     const command = () => find('.command').textContent;
     expect(command()).toMatch(/tgz add button modal toast --format react-modules --with-sound --with-icons$/);
+    click('label', '一覧 list');
+    expect(command()).toMatch(/add button modal toast --format .* --templates list$/);
+    expect(find('aside').textContent).toContain('データテーブル');
     click('input[value="wc"]');
+    expect(command()).not.toContain('--templates');
     expect(command()).toMatch(/tgz add button modal toast --format wc/);
     click('label', '画面の校正パネルを付ける');
     expect(command()).toMatch(/--with-inspector$/);
     click('label', '画面の校正パネルを付ける');
     click('button', '選択を外す');
-    expect(command()).toBe('部品・アイコン・動きのどれかを選んでください');
+    expect(command()).toBe('部品・画面のひな形・アイコン・動きのどれかを選んでください');
   });
 
   it('設定は、入力に誤りがあれば保存しない', () => {
