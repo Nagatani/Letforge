@@ -98,6 +98,31 @@ describe('add', () => {
     expect(readdirSync(at(reactBrutal, 'components/icon-sets')).sort()).toEqual(['retro.tsx']);
   });
 
+  it('--single-preset は、固定の注意と、使わなくなったファイルを知らせる', () => {
+    const app = createApp();
+    const flags = ['--with-sound', '--with-icons', '--single-preset'];
+    const first = letforge(app, 'add', 'alert', '--preset', 'classic', ...flags).output;
+    expect(first).toContain('classic に固定しています');
+    expect(first).not.toContain('使わないファイル');
+
+    const changed = letforge(app, 'add', 'alert', '--preset', 'brutal').output;
+    expect(changed).toContain("initial も { preset: 'brutal' }");
+    const unused = ['components/icon-sets/organic.tsx', 'icons/sets/organic.tsx', 'sound-engine/themes/mechanical.ts'];
+    for (const name of unused) {
+      expect(changed).toContain(`  src/letforge/${name}`);
+      expect(existsSync(at(app, name)), name).toBe(true);
+      rmSync(at(app, name));
+    }
+    // 消したあとは知らせず、書き戻しもしない
+    expect(letforge(app, 'add', 'alert').output).not.toContain('使わないファイル');
+    for (const name of unused) expect(existsSync(at(app, name)), name).toBe(false);
+
+    // README に書いた、切り替えられる構成への戻し方
+    writeFileSync(join(app, 'letforge.json'), JSON.stringify({ ...config(app), singlePreset: false }));
+    expect(letforge(app, 'add', 'alert').output).not.toContain('固定しています');
+    expect(readdirSync(at(app, 'sound-engine/themes'))).toHaveLength(11);
+  });
+
   it('あとから足しても、先に入れた部品と配線は残る', () => {
     const app = createApp();
     letforge(app, 'add', 'button', '--with-sound');
