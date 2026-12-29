@@ -72,8 +72,6 @@ export interface Catalog {
   sounds: Array<{ name: string; label: string; category: string }>;
 }
 
-const camelToKebab = (text: string) => text.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
-
 function extractWcSpec(tag: string, source: string): WcSpec {
   const expectedClass = pascal(tag);
   const classMatch =
@@ -84,7 +82,8 @@ function extractWcSpec(tag: string, source: string): WcSpec {
   // 該当クラスの本体以降を対象にする（複数クラス定義があるファイル対応）
   const classBody = classMatch?.index !== undefined ? source.slice(classMatch.index) : source;
   const propsBlock = classBody.match(/static override props = \{([\s\S]*?)\};/)?.[1] ?? '';
-  const props = [...propsBlock.matchAll(/^\s*(\w+)\s*:/gm)].map((match) => match[1]!);
+  // 1 行に複数並べた書き方もある。文字列の中の「,」や「:」を拾わないよう、先に中身を消す
+  const props = [...propsBlock.replace(/'(?:[^'\\]|\\.)*'/g, "''").matchAll(/(?:^|,)\s*(\w+)\s*:/g)].map((match) => match[1]!);
 
   // this.emit('tl-xxx', { ... }) と JSDoc の イベント： 行からイベントを収集
   const emitMap = new Map<string, string>();
@@ -134,5 +133,3 @@ export function describe(sources: Sources): Catalog {
     })),
   };
 }
-
-export { camelToKebab };

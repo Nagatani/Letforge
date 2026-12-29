@@ -203,12 +203,18 @@ describe('list', () => {
     expect(output).toContain('thumbOnlyTouch');
     expect(output).toContain('tl-input');
     expect(output).toContain('CSS 変数: --tl-');
-    const json = JSON.parse(list('components', '--json').output) as Array<{ name: string; wc?: { tag: string; className: string; events: string[]; slots: string[]; cssVars: string[] } }>;
+    const json = JSON.parse(list('components', '--json').output) as Array<{ name: string; wc?: { tag: string; className: string; props: string[]; events: string[]; slots: string[]; cssVars: string[] } }>;
     const alert = json.find((item) => item.name === 'alert');
     expect(alert?.wc?.tag).toBe('tl-alert');
     expect(alert?.wc?.className).toBe('TlAlert');
     expect(alert?.wc?.slots).toEqual(['default', 'action', 'icon']);
     expect(alert?.wc?.events.some((event) => event.startsWith('tl-close'))).toBe(true);
+    // 1 行に複数並べた props も、すべて拾う
+    const propsOf = (name: string) => json.find((item) => item.name === name)?.wc?.props;
+    expect(propsOf('avatar')).toEqual(['name', 'src', 'variant', 'size', 'status']);
+    expect(propsOf('select')).toEqual([
+      'value', 'label', 'description', 'error', 'placeholder', 'name', 'variant', 'size', 'disabled', 'loading', 'required',
+    ]);
   });
 
   it('目録の部品とアイコンが、すべて原本に存在する', () => {
