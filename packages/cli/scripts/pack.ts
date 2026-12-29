@@ -6,7 +6,7 @@
  * 中身は、型を取り除いた CLI（build/）と、コピーの原本（registry/）。どちらも packages/ からの相対位置を保つ。
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -57,6 +57,8 @@ try {
   mkdirSync(out, { recursive: true });
   // Windows の npm は npm.cmd なので、シェルを通して呼ぶ。引数はすべて JSON.stringify で囲む
   execFileSync(`npm pack --silent --pack-destination ${JSON.stringify(out)}`, { cwd: stage, shell: true });
+  // 版を上げても変わらない URL。CI や、AI 向けの指示書から使う
+  copyFileSync(join(out, `letforge-${version}.tgz`), join(out, 'letforge.tgz'));
   console.log(`letforge-${version}.tgz を ${relative(process.cwd(), out) || '.'} に作成しました`);
 } finally {
   rmSync(stage, { recursive: true, force: true });

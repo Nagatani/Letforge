@@ -22,6 +22,7 @@ export function PresetCards() {
       {PRESET_NAMES.map((name) => {
         const { ui, icon, sound } = PRESETS[name];
         return (
+          // letforge-ignore native-control: 配色の見本が入る大きな選択肢で、Button の高さに収まらない
           <button
             key={name}
             type="button"

@@ -11,6 +11,7 @@ export function IconSetCards() {
   return (
     <div className="icon-cards" role="group" aria-label="アイコンの描き方">
       {ICON_VARIANTS.map((variant) => (
+        // letforge-ignore native-control: 絵の見本が入る大きな選択肢で、Button の高さに収まらない
         <button
           key={variant}
           type="button"
