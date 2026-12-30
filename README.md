@@ -25,6 +25,8 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 ## 自分のプロジェクトで使う
 
+どのライブラリをどう入れるか迷ったら、[ドキュメント](docs/README.md)から選べます。
+
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
@@ -32,7 +34,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal toa
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
-使い方は [CLI の説明](packages/cli/README.md) に、コマンドの組み立ては [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) にあります。
+使い方は [CLI の説明](packages/cli/README.md) に、つまずきやすい点と直し方は [CLI の注意事項](docs/cli.md) に、コマンドの組み立ては [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) にあります。
 
 画面を一から作らずに、ログイン・一覧・詳細・入力・設定・ダッシュボードの[ひな形](packages/cli/README.md#画面のひな形から始める)から始めることもできます。部品選びに迷ったら[使い分けガイド](https://nagatani.github.io/Trellislet/#/guide)を見てください。
 

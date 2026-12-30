@@ -12,6 +12,13 @@ npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --w
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
 以下では、上の `npx <URL>` を `letforge` と書きます。Letforge のリポジトリの中では `pnpm letforge` です。
 
+> **使う前に [注意事項と困ったとき](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md) を読んでください。** 特に次の 4 つは、気づきにくいところです。
+>
+> - `package.json` のあるフォルダで実行します。
+> - コピーしたファイルは、Prettier などの整形の対象から外します。整形すると「編集済み」になり、更新されません。
+> - `--with-sound` と `--with-icons` は、同じコマンドに書いた部品にだけ付きます（React 版）。
+> - `--force` は、導入済みのすべてのファイルを上書きします。
+
 ## コマンド
 
 | コマンド | 内容 |
@@ -247,7 +254,7 @@ color: #e60012;
 - run: npx --yes https://nagatani.github.io/Letforge/letforge.tgz check
 ```
 
-`letforge.tgz` は、いつも最新版を指します。バージョンの付いた URL は次の版が出ると使えなくなるので、CI にはこちらを使ってください。手元では、npx が前に取得した版を使い続けることがあります。
+`letforge.tgz` は、いつも最新版を指します。バージョンの付いた URL は次の版が出ると使えなくなるので、CI にはこちらを使ってください。手元の npx は、一度取得した `letforge.tgz` を取り直しません。手元では版の付いた URL を使うか、[キャッシュを消して](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md#npx-が古い版を使い続ける)ください。
 
 ### AI に規則を伝える
 
@@ -260,7 +267,7 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 ## 覚えておくこと
 
 - 導入した内容は `letforge.json` に記録されます。コミットしてください。
-- **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは `--force` を付けます。
+- **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは `--force` を付けます（ほかの編集済みのファイルも上書きされます）。
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（86 音 × 10 テーマ）。
 - テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。

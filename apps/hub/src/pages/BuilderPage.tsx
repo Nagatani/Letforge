@@ -246,6 +246,14 @@ export function BuilderPage() {
               Letforge のフォルダで実行します。対象は <code>--cwd ../my-app</code> で指定してください。
             </p>
           )}
+          <p className="hint">
+            {runner !== 'local' && (
+              <>
+                <code>package.json</code> のあるフォルダで実行します。
+              </>
+            )}
+            はじめに<a href="https://github.com/Nagatani/Letforge/blob/main/docs/cli.md">注意事項</a>を確かめてください。
+          </p>
           <h2>コピーされるもの</h2>
           <dl className="summary">
             <dt>部品</dt>
