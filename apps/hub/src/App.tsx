@@ -73,6 +73,7 @@ export function App() {
       </main>
       <footer className="footer">
         <a href="https://github.com/Nagatani/Letforge">GitHub</a>
+        <a href="https://github.com/Nagatani/Letforge/blob/main/docs/README.md">ドキュメント</a>
         <a href="https://nagatani.github.io/Trellislet/">Trellislet（UI）</a>
         <a href="https://nagatani.github.io/Glyphlet/">Glyphlet（アイコン）</a>
         <a href="https://nagatani.github.io/Plucklet/">Plucklet（効果音）</a>
