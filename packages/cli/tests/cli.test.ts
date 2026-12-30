@@ -212,7 +212,7 @@ describe('add', () => {
     ['未知の形式', ['add', 'button', '--format', 'vue'], '--format は'],
     ['未知の指定', ['add', 'button', '--with-music'], '--with-music'],
     ['部品なし', ['add'], '部品を指定してください'],
-    ['未知のコマンド', ['remove'], 'コマンドが見つかりません'],
+    ['未知のコマンド', ['delete'], 'コマンドが見つかりません'],
   ])('%sは、理由を示して何も書かない', (_, args, message) => {
     const app = createApp();
     const { code, output } = letforge(app, ...args);

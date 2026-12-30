@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** 書き出したファイルが、別案件の中で実際に動くことを確かめる。 */
 import { execFile } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { build } from 'vite';
@@ -13,11 +13,11 @@ const exec = promisify(execFile);
 const FLAGS = [[], ['--with-sound'], ['--with-icons', '--with-motion'], ['--with-sound', '--with-icons', '--with-motion', '--with-inspector', '--animations', 'loader-ring,progress-ring']];
 const TSC = join(import.meta.dirname, '../node_modules/typescript/bin/tsc');
 
-// 導入先でもっとも多い、Vite のひな型相当の設定
+// Vite のひな型相当に、厳しめの指定と、少し古い lib を加えたもの
 const TSCONFIG = {
   compilerOptions: {
-    target: 'ES2023',
-    lib: ['ES2023', 'DOM', 'DOM.Iterable'],
+    target: 'ES2022',
+    lib: ['ES2022', 'DOM', 'DOM.Iterable'],
     module: 'ESNext',
     moduleResolution: 'bundler',
     jsx: 'react-jsx',
@@ -27,6 +27,9 @@ const TSCONFIG = {
     noUnusedParameters: true,
     noFallthroughCasesInSwitch: true,
     noUncheckedIndexedAccess: true,
+    exactOptionalPropertyTypes: true,
+    noImplicitReturns: true,
+    noImplicitOverride: true,
     verbatimModuleSyntax: true,
     erasableSyntaxOnly: true,
     skipLibCheck: true,
@@ -125,6 +128,19 @@ describe('動作', () => {
     act(() => api.setPreset('cyber'));
     expect(icon().getAttribute('stroke-linejoin')).toBe('miter');
     act(() => root.unmount());
+    vi.unstubAllGlobals();
+  });
+
+  it('wc：サーバー側で読み込んでも、設定を持つだけで例外にならない', async () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', '--with-sound', '--with-icons', '--format', 'wc', '--preset', 'soft', '--storage-key', 'theme');
+    expect(readFileSync(join(app, 'src/letforge/index.ts'), 'utf8')).toContain("storageKey: 'theme'");
+    const { startLetforge } = await load(app, 'kit/elements/index.ts');
+    vi.stubGlobal('document', undefined);
+    const controller = startLetforge({ initial: { preset: 'soft' } });
+    controller.setPreset('wa');
+    expect(controller.getSnapshot().theme.preset).toBe('wa');
+    expect(() => controller.stop()).not.toThrow();
     vi.unstubAllGlobals();
   });
 

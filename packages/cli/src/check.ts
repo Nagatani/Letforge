@@ -11,7 +11,7 @@ const EXCLUDED = /(?:\.d\.[cm]?ts|\.min\.\w+|\.(?:test|spec|stories)\.\w+|\.conf
 const EXCLUDED_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', '__tests__']);
 const MAX_SIZE = 1_000_000;
 
-function collect(cwd: string, skip: readonly string[]): SourceFile[] {
+export function collect(cwd: string, skip: readonly string[]): SourceFile[] {
   const files: SourceFile[] = [];
   const skipped = (path: string) => skip.some((item) => path === item || path.startsWith(`${item}/`));
   const walk = (dir: string) => {

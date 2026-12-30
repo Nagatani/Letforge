@@ -1,11 +1,12 @@
 /** コピー先のプロジェクト。letforge.json の読み書きと、編集済みファイルを守った書き出し。 */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { isRuleId, type RuleId } from '../../trellislet/src/guidelines/rules.ts';
 import { componentName, FORMATS, type Format } from './names.ts';
 import type { Install } from './plan.ts';
+import { isNewer, isVersion, VERSION } from './version.ts';
 
 export const CONFIG_FILE = 'letforge.json';
 export const DEFAULT_DIR = 'src/letforge';
@@ -24,6 +25,8 @@ export interface CheckConfig {
 }
 
 export interface Project extends Install {
+  /** 最後に書き出した CLI の版。0.18.0 までに作った設定にはない。 */
+  version?: string;
   /** 書き出し先。プロジェクトのルートからの相対パス。 */
   dir: string;
   /** 書き出したファイルのハッシュ。利用者が編集したかどうかを見分ける。 */
@@ -34,8 +37,14 @@ export interface Project extends Install {
 const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
 export function createProject(dir: string, format: Format, preset: PresetName, singlePreset = false): Project {
-  return { dir, format, preset, components: {}, sound: false, icons: [], animations: [], motion: false, inspector: false, iconSets: false, singlePreset, files: {} };
+  return { version: VERSION, dir, format, preset, components: {}, sound: false, icons: [], animations: [], motion: false, inspector: false, iconSets: false, singlePreset, files: {} };
 }
+
+/** localStorage の名前。生成するコードに埋め込むので、使える文字を絞る。 */
+export const isStorageKey = (value: unknown): value is string => typeof value === 'string' && /^[\w.:-]+$/.test(value);
+
+/** 古い版が動いているときの直し方。 */
+export const HOW_TO_RENEW = 'npx は一度取得した版を使い続けます。版の付いた最新の URL で実行してください（https://nagatani.github.io/Letforge/#/builder）';
 
 /** 書き出し先がプロジェクトの中にあることを確かめ、区切りを揃えて返す。 */
 export function checkDir(cwd: string, dir: string, option = '--dir'): string {
@@ -83,16 +92,19 @@ export function readProject(cwd: string): Project | null {
     throw broken('JSON の形式が正しくありません');
   }
   if (!isObject(data)) throw broken('オブジェクトではありません');
-  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, files, check } = data;
+  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, storageKey, useClient, version, files, check } = data;
+  if (version !== undefined && !isVersion(version)) throw broken('version が正しくありません');
+  if (storageKey !== undefined && !isStorageKey(storageKey)) throw broken('storageKey が正しくありません');
   if (typeof dir !== 'string') throw broken('dir がありません');
   if (!FORMATS.includes(format as Format)) throw broken('format が正しくありません');
   if (!PRESET_NAMES.includes(preset as PresetName)) throw broken('preset が正しくありません');
   if (!isObject(components) || Object.keys(components).some((name) => componentName(name) !== name)) {
-    throw broken('components に未知の部品があります');
+    throw broken(`components に未知の部品があります${version && isNewer(version) ? `。新しい版（${version}）で作られています。${HOW_TO_RENEW}` : ''}`);
   }
   if (!Array.isArray(icons) || !icons.every((name) => typeof name === 'string')) throw broken('icons が正しくありません');
   if (!Array.isArray(animations) || !animations.every((name) => typeof name === 'string')) throw broken('animations が正しくありません');
   return {
+    ...(version !== undefined && { version }),
     dir: checkDir(cwd, dir),
     format: format as Format,
     preset: preset as PresetName,
@@ -108,6 +120,8 @@ export function readProject(cwd: string): Project | null {
     // 0.1.0 で作った設定には iconSets がない
     iconSets: iconSets === undefined ? icons.length > 0 : iconSets === true,
     singlePreset: singlePreset === true,
+    ...(storageKey !== undefined && { storageKey }),
+    ...(typeof useClient === 'boolean' && { useClient }),
     files: isObject(files) ? (files as Record<string, string>) : {},
     ...(check !== undefined && { check: readCheck(check, broken) }),
   };
@@ -122,13 +136,50 @@ export interface Result {
   unused: string[];
 }
 
+export interface FileState {
+  /** 書き出したあとに、利用者が変えたもの。 */
+  edited: string[];
+  /** 記録にあるのに、見つからないもの。 */
+  missing: string[];
+}
+
+/** 書き出したファイルが、いまどうなっているか。 */
+export function inspectFiles(cwd: string, project: Project): FileState {
+  const state: FileState = { edited: [], missing: [] };
+  for (const [name, recorded] of Object.entries(project.files)) {
+    const path = join(cwd, project.dir, name);
+    if (!existsSync(path)) state.missing.push(name);
+    else if (hash(readFileSync(path, 'utf8').replaceAll('\r\n', '\n')) !== recorded) state.edited.push(name);
+  }
+  return state;
+}
+
+/** 書き出したファイルを消す。利用者が編集したものは残す。消したものの記録は `project.files` から除いて返す。 */
+export function deleteFiles(cwd: string, project: Project, names: readonly string[], { dryRun = false } = {}) {
+  const edited = new Set(inspectFiles(cwd, project).edited);
+  const deleted = names.filter((name) => Object.hasOwn(project.files, name) && !edited.has(name) && existsSync(join(cwd, project.dir, name)));
+  const kept = names.filter((name) => edited.has(name));
+  if (!dryRun) {
+    for (const name of deleted) {
+      rmSync(join(cwd, project.dir, name));
+      // 空になったフォルダも、書き出し先の中だけ片付ける
+      for (let dir = dirname(name); dir !== '.' && readdirSync(join(cwd, project.dir, dir)).length === 0; dir = dirname(dir)) {
+        rmdirSync(join(cwd, project.dir, dir));
+      }
+    }
+  }
+  const gone = new Set(names.filter((name) => !edited.has(name)));
+  return { deleted, kept, project: { ...project, files: Object.fromEntries(Object.entries(project.files).filter(([name]) => !gone.has(name))) } };
+}
+
 /** ファイルを書き出す。利用者が編集したものは、`force` がなければ残す。 */
 export function writeFiles(
   cwd: string,
   project: Project,
   files: ReadonlyMap<string, string>,
-  { force = false, dryRun = false } = {},
+  { force = false, dryRun = false }: { force?: boolean | ((name: string) => boolean); dryRun?: boolean } = {},
 ): Result {
+  const forced = typeof force === 'function' ? force : () => force;
   const unused = Object.keys(project.files).filter((name) => !files.has(name) && existsSync(join(cwd, project.dir, name)));
   const result: Result = { created: [], updated: [], kept: [], unused };
   const hashes = { ...project.files };
@@ -141,7 +192,7 @@ export function writeFiles(
       hashes[name] = hash(code);
       continue;
     }
-    if (normalized !== undefined && hash(normalized) !== project.files[name] && !force) {
+    if (normalized !== undefined && hash(normalized) !== project.files[name] && !forced(name)) {
       result.kept.push(name);
       continue;
     }
@@ -153,7 +204,7 @@ export function writeFiles(
   }
   if (!dryRun) {
     const sorted = Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1)));
-    writeFileSync(join(cwd, CONFIG_FILE), `${JSON.stringify({ ...project, files: sorted }, null, 2)}\n`);
+    writeFileSync(join(cwd, CONFIG_FILE), `${JSON.stringify({ ...project, version: VERSION, files: sorted }, null, 2)}\n`);
   }
   return result;
 }
