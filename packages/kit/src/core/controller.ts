@@ -17,11 +17,11 @@ export type Density = (typeof DENSITIES)[number];
 export interface LetforgeSettings {
   preset: PresetName;
   mode: ModeSetting;
-  ui?: UiTheme;
-  icon?: Partial<IconStyle>;
-  sound?: SoundTheme;
+  ui?: UiTheme | undefined;
+  icon?: Partial<IconStyle> | undefined;
+  sound?: SoundTheme | undefined;
   /** 出入りの動き。省略時は `ui` に合わせる。`none` で止める。 */
-  motion?: MotionTheme;
+  motion?: MotionTheme | undefined;
   textSize: TextSize;
   /** 省略すると、HTML に書いた `data-density` のままにする。 */
   density?: Density;

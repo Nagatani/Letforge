@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.19.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -17,7 +17,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --w
 > - `package.json` のあるフォルダで実行します。
 > - コピーしたファイルは、Prettier などの整形の対象から外します。整形すると「編集済み」になり、更新されません。
 > - `--with-sound` と `--with-icons` は、同じコマンドに書いた部品にだけ付きます（React 版）。
-> - `--force` は、導入済みのすべてのファイルを上書きします。
+> - npx は、一度取得した `letforge.tgz` を使い続けます。版の付いた URL を使うか、`letforge --version` で確かめてください。
 
 ## コマンド
 
@@ -25,9 +25,13 @@ npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --w
 | --- | --- |
 | `letforge init` | `theme/`（`tokens.css`、`base.css`）と、テーマを切り替える Provider などの共通ファイルを置く |
 | `letforge add <部品...>` | 部品をコピーする。`init` がまだなら一緒に行う |
+| `letforge update` | 導入済みのすべてのファイルを、この CLI の版に更新する |
+| `letforge remove <部品...>` | 部品を外し、使わなくなったファイルを消す（`--icons` `--animations` `--sound` `--motion` `--inspector` も外せる） |
+| `letforge status` | 導入済みの版と内容、編集したファイルを表示する（`--json`） |
 | `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 | `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--json`） |
 | `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
+| `letforge --version` | CLI の版を表示する |
 
 ### `add` の指定
 
@@ -45,14 +49,19 @@ npx https://nagatani.github.io/Letforge/letforge-0.18.0.tgz add button modal --w
 | `--templates list,form` | 画面のひな形と、それが使う部品をコピーする（React のみ） |
 | `--all` | すべての部品をコピーする |
 
-### `init` と `add` に共通の指定
+### `init`・`add`・`update` に共通の指定
+
+`update` では、`--format` と `--dir` は使えません。
 
 | 指定 | 内容 |
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
 | `--preset minimal \| soft \| brutal \| formal \| classic \| cyber \| wa \| showa` | 最初のテーマ |
 | `--single-preset` | 指定プリセットのアイコンセット・効果音テーマだけを含める（テーマ切り替えを使わない固定運用向け） |
-| `--force` | 編集済みのファイルも上書きする |
+| `--storage-key <名前>` | 選んだテーマを、この名前でブラウザに保存する |
+| `--use-client` | `'use client'` を付ける。Next.js などでは、指定しなくても付く（React のみ） |
+| `--force` | 編集済みのファイルも上書きする。`add` では、そのコマンドに書いたものだけ |
+| `--allow-older` | 新しい版で作られたプロジェクトでも、止まらずに書き戻す |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
 | `--cwd <フォルダ>` | 対象のプロジェクト |
 
@@ -208,6 +217,7 @@ CSS（Sass を含む）、JSX、HTML、Vue、Svelte、Astro のファイルを�
 
 - **必須**は、使えない人が出るか、指定が効かないものです。1 つでもあれば終了コードが 1 になります。
 - **推奨**は、テーマを変えたときなどに見た目が崩れるものです。`--strict` を付けると、推奨だけでも 1 になります。
+- 指定の誤りや、調べるファイルが 1 つもないときは 2 になります。
 - 規則の一覧は `letforge list rules` で見られます。
 - トークンの色を上書きしたときは、最初のテーマと、上書きで名指ししたテーマのコントラストを、明暗それぞれで計算します。
 
@@ -267,11 +277,11 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 ## 覚えておくこと
 
 - 導入した内容は `letforge.json` に記録されます。コミットしてください。
-- **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは `--force` を付けます（ほかの編集済みのファイルも上書きされます）。
+- **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは、`letforge add button --force` のように部品を名指しします。すべてなら `letforge update --force` です。
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（86 音 × 10 テーマ）。
 - テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
   - 実行時にほかのプリセットや効果音テーマへ切り替えないでください（`setPreset()` や `update({ sound })` など）。含まれていない音を鳴らそうとして例外になります。設定をブラウザーに保存している場合は、以前のプリセットが復元されないよう `storageKey` も変えてください。
   - あとからプリセットを変えるときは `letforge add <部品> --preset <名前>` を実行します。React 版では `LetforgeProvider` の `initial` も同じ名前に変えてください。
   - 使わなくなったアイコンセットや効果音テーマのファイルは、自動では消しません。コマンドの最後に一覧が出るので、自分のコードから読み込んでいなければ削除してください。
-  - 切り替えられる構成に戻すときは、`letforge.json` の `singlePreset` を `false` にして `letforge add <部品>` を実行します。
+  - 切り替えられる構成に戻すときは、`letforge.json` の `singlePreset` を `false` にして `letforge update` を実行します。

@@ -22,7 +22,7 @@ export function defineIcon(controller: Controller): void {
   class LfIcon extends HTMLElement {
     static observedAttributes = ['name', 'label'];
     readonly #root = this.attachShadow({ mode: 'open' });
-    #unsubscribe?: () => void;
+    #unsubscribe: (() => void) | undefined;
 
     connectedCallback() {
       this.#unsubscribe = current.subscribe(() => this.#draw());

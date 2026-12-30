@@ -9,7 +9,7 @@ export { connectIcons, connectSounds, defineIcon };
 
 export interface StartOptions extends ControllerOptions {
   /** 音とアイコンを付ける範囲。省略時はページ全体。 */
-  root?: Document | HTMLElement;
+  root?: Document | HTMLElement | undefined;
 }
 
 export interface Letforge extends Controller {
@@ -19,14 +19,17 @@ export interface Letforge extends Controller {
 
 /**
  * `tl-*` 要素に、テーマ・音・アイコンの連動を付ける。ページで一度だけ呼ぶ。
+ * サーバー側では設定を持つだけで、画面には何もしない。
  *
  * ```ts
  * const letforge = startLetforge({ initial: { preset: 'soft' } });
  * letforge.setPreset('brutal');
  * ```
  */
-export function startLetforge({ root = document, ...options }: StartOptions = {}): Letforge {
+export function startLetforge({ root, ...options }: StartOptions = {}): Letforge {
   const controller = createController(options);
+  if (typeof document === 'undefined') return { ...controller, stop() {} };
+  const scope = root ?? document;
   defineIcon(controller);
   let variant = controller.getSnapshot().theme.icon.variant;
   applyUiIcons(variant);
@@ -37,9 +40,9 @@ export function startLetforge({ root = document, ...options }: StartOptions = {}
       variant = next;
       applyUiIcons(next);
     }),
-    controller.connect(root instanceof HTMLElement ? root : undefined),
-    connectSounds(root, controller),
-    connectIcons(root),
+    controller.connect(scope instanceof HTMLElement ? scope : undefined),
+    connectSounds(scope, controller),
+    connectIcons(scope),
   ];
   return {
     ...controller,

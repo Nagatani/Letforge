@@ -4,6 +4,6 @@ import { renderStyledIcon } from 'glyphlet/svg/sets';
 import type { IconStyle } from '../core/presets';
 
 /** 名前のアイコンを SVG 文字列にする。登録されていない名前なら `null`。 */
-export function drawIcon(name: string, style: IconStyle & { title?: string }): string | null {
+export function drawIcon(name: string, style: IconStyle & { title?: string | undefined }): string | null {
   return Object.hasOwn(outlineIcons, name) ? renderStyledIcon(name as IconName, style) : null;
 }

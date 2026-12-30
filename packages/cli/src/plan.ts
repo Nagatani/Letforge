@@ -24,6 +24,10 @@ export interface Install {
   iconSets: boolean;
   /** 指定プリセットのアイコンセット・効果音テーマだけを含めるか。 */
   singlePreset?: boolean;
+  /** 選んだテーマを保存する名前。Web Components 版の入口に書き込む。 */
+  storageKey?: string;
+  /** `'use client'` を付けるか。Next.js などのサーバーコンポーネントから読み込むときに要る。 */
+  useClient?: boolean;
 }
 
 export interface AddRequest {
@@ -354,9 +358,9 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
   return result;
 }
 
-const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
+export const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
 
-function indexSource({ format, preset, components, sound, icons, animations, motion }: Install): string {
+function indexSource({ format, preset, components, sound, icons, animations, motion, storageKey }: Install): string {
   const motionExport = motion ? "export * from './motion/index';\n" : '';
   const names = Object.keys(components).sort() as ComponentName[];
   if (format === 'wc') {
@@ -366,7 +370,7 @@ ${elements.join('')}
 export * from './kit/elements/index';
 ${animations.length > 0 ? "export * from './icons/animations/index';\n" : ''}${motionExport}
 /** 読み込むと、ページ全体の tl-* 要素にテーマ・音・アイコンの連動が付く。 */
-export const letforge = startLetforge({ initial: { preset: '${preset}' } });
+export const letforge = startLetforge({ initial: { preset: '${preset}' }${storageKey ? `, storageKey: '${storageKey}'` : ''} });
 ${
       motion && sound ? `
 /** 動きと、拍の合う音を同時に出す。 */\nexport const animateWithSound = createSoundMotion(letforge);\n` : ''
@@ -383,6 +387,13 @@ ${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.l
     .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
     .join('')}`;
 }
+
+/**
+ * サーバーコンポーネントから直接読み込めるように、React の部品とフックに付ける。使わない環境では、ビルドの警告になることがある。
+ * index.ts には付けない（`export *` のあるファイルには使えないため）。
+ */
+const clientDirective = (target: string, code: string) =>
+  target.endsWith('.tsx') || /^import (?!type\b)[^;]*? from 'react';/m.test(code) ? "'use client';\n\n" : '';
 
 /** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */
 export function plan(sources: Sources, install: Install): Map<string, string> {
@@ -435,7 +446,7 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
       // 拡張子付きの import は、導入先の設定によっては型検査で誤りになる
       return whole.replace(/\.tsx?'$/, "'");
     });
-    files.set(target, code.replace(SOURCE_NOTE, ''));
+    files.set(target, (install.useClient && format !== 'wc' ? clientDirective(target, code) : '') + code.replace(SOURCE_NOTE, ''));
   }
   files.set('index.ts', indexSource(install));
   return files;
