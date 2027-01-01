@@ -18,6 +18,7 @@ const PRESS: Record<string, SoundEvent> = {
 
 /** `tl-change` で鳴らす音。切り替えや増減のように、値で変わるものは関数にする。 */
 const CHANGE: Record<string, SoundEvent | ((detail: any) => SoundEvent)> = {
+  'tl-button': ({ pressed }) => (pressed ? 'toggle.on' : 'toggle.off'),
   'tl-switch': ({ checked }) => (checked ? 'toggle.on' : 'toggle.off'),
   'tl-checkbox': ({ checked }) => (checked ? 'check.on' : 'check.off'),
   // 空欄は、どの数よりも小さいとみなす
@@ -69,7 +70,8 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
       if (!host) return;
       const setting = settingOf(host);
       if (host.localName === 'tl-button') {
-        emit(PRESS[host.getAttribute('variant') ?? 'primary'] ?? 'press.primary', setting);
+        // 切り替えボタンは tl-change で鳴らす
+        if (!host.hasAttribute('pressed')) emit(PRESS[host.getAttribute('variant') ?? 'primary'] ?? 'press.primary', setting);
       } else if (setting && !host.localName.startsWith('tl-')) {
         play(setting);
       }

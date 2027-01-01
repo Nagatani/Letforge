@@ -56,7 +56,7 @@ init と add
   --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
   --dir <フォルダ>   書き出し先（既定は ${DEFAULT_DIR}）
   --preset <名前>    ${PRESET_NAMES.join(' | ')}（既定は minimal）
-  --single-preset    指定プリセットのアイコンセット・効果音テーマだけを含める
+  --single-preset    指定プリセットの色と形・アイコンセット・効果音テーマだけを含める
   --storage-key <名前>
                      選んだテーマを、この名前でブラウザに保存する
   --use-client       'use client' を付ける。Next.js などでは、指定しなくても付く（React のみ）
@@ -258,7 +258,7 @@ function report({ log, warn }: Output, cwd: string, project: Project, { created,
 /** `--single-preset` で固定したときの注意と、使わなくなったファイルを知らせる。 */
 function singlePresetGuide({ log }: Output, project: Project, { unused }: Result, presetChanged: boolean) {
   if (!project.singlePreset) return;
-  log(`\n${project.preset} に固定しています（--single-preset）。実行時にほかのプリセットや効果音テーマへ切り替えないでください。音の再生で例外になります。`);
+  log(`\n${project.preset} に固定しています（--single-preset）。実行時にほかのプリセットや効果音テーマへ切り替えないでください。音の再生で例外になります。data-theme でほかのテーマを指定しても、見た目は変わりません。`);
   if (presetChanged && project.format !== 'wc') {
     log(`LetforgeProvider の initial も { preset: '${project.preset}' } に変えてください。`);
   }

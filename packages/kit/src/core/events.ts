@@ -35,6 +35,7 @@ export const SOUND_EVENTS = {
   'menu.select': 'softTap',
   'item.remove': 'trash',
   'toast.neutral': 'message',
+  'toast.info': 'message',
   'toast.success': 'success',
   'toast.warning': 'warning',
   'toast.danger': 'error',

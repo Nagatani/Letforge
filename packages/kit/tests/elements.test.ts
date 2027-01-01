@@ -119,6 +119,14 @@ describe('Web Components の音', () => {
     expect(heard()).toEqual(['trash']);
   });
 
+  it('切り替えボタンは、切り替わったあとの状態に合う音だけを鳴らす', () => {
+    const { heard } = start('<tl-button pressed="false">太字</tl-button>');
+    inner($('tl-button'), 'button').click();
+    expect(heard()).toEqual(['toggleOn']);
+    inner($('tl-button'), 'button').click();
+    expect(heard()).toEqual(['toggleOff']);
+  });
+
   it('tl-toast は、利用者が閉じたときだけ鳴る', async () => {
     const { heard } = start('<tl-toast></tl-toast>');
     const region = $('tl-toast') as HTMLElementTagNameMap['tl-toast'];

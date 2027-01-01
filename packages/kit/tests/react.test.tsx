@@ -61,6 +61,21 @@ describe('音の配線', () => {
     expect(heard()).toEqual(['softTap']);
   });
 
+  it('切り替えボタンは、オンとオフで違う音になる', () => {
+    const Toggle = () => {
+      const [pressed, setPressed] = useState(false);
+      return <><Button pressed={pressed} onClick={() => setPressed(!pressed)}>太字</Button><IconButton pressed label="消音" icon={<i />} /></>;
+    };
+    const { heard } = renderKit(<Toggle />);
+    click(byText('button', '太字'));
+    expect(heard()).toEqual(['toggleOn']);
+    click(byText('button', '太字'));
+    expect(heard()).toEqual(['toggleOff']);
+    expect(byText('button', '太字').dataset.variant).toBe('outline');
+    click($('[aria-label="消音"]'));
+    expect(heard()).toEqual(['toggleOff']);
+  });
+
   it('オンとオフ、開くと閉じるで違う音になる', () => {
     const { heard } = renderKit(
       <>
