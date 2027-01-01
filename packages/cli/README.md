@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.19.0.tgz add button modal --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.20.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -57,7 +57,7 @@ npx https://nagatani.github.io/Letforge/letforge-0.19.0.tgz add button modal --w
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
 | `--preset minimal \| soft \| brutal \| formal \| classic \| cyber \| wa \| showa` | 最初のテーマ |
-| `--single-preset` | 指定プリセットのアイコンセット・効果音テーマだけを含める（テーマ切り替えを使わない固定運用向け） |
+| `--single-preset` | 指定プリセットの色と形・アイコンセット・効果音テーマだけを含める（テーマ切り替えを使わない固定運用向け） |
 | `--storage-key <名前>` | 選んだテーマを、この名前でブラウザに保存する |
 | `--use-client` | `'use client'` を付ける。Next.js などでは、指定しなくても付く（React のみ） |
 | `--force` | 編集済みのファイルも上書きする。`add` では、そのコマンドに書いたものだけ |
@@ -280,8 +280,8 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 - **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは、`letforge add button --force` のように部品を名指しします。すべてなら `letforge update --force` です。
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（86 音 × 10 テーマ）。
-- テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマを除外できます。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
-  - 実行時にほかのプリセットや効果音テーマへ切り替えないでください（`setPreset()` や `update({ sound })` など）。含まれていない音を鳴らそうとして例外になります。設定をブラウザーに保存している場合は、以前のプリセットが復元されないよう `storageKey` も変えてください。
+- テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマ、`tokens.css` のほかのテーマの色と形を除外できます（`tokens.css` は約 36 kB から約 13 kB になります）。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
+  - 実行時にほかのプリセットや効果音テーマへ切り替えないでください（`setPreset()` や `update({ sound })` など）。含まれていない音を鳴らそうとして例外になります。`data-theme` でほかのテーマを指定しても、見た目は変わりません。`data-mode` と `data-motion` は、これまでどおり選べます。設定をブラウザーに保存している場合は、以前のプリセットが復元されないよう `storageKey` も変えてください。
   - あとからプリセットを変えるときは `letforge add <部品> --preset <名前>` を実行します。React 版では `LetforgeProvider` の `initial` も同じ名前に変えてください。
   - 使わなくなったアイコンセットや効果音テーマのファイルは、自動では消しません。コマンドの最後に一覧が出るので、自分のコードから読み込んでいなければ削除してください。
   - 切り替えられる構成に戻すときは、`letforge.json` の `singlePreset` を `false` にして `letforge update` を実行します。

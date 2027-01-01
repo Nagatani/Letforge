@@ -22,7 +22,7 @@ export interface Install {
   inspector: boolean;
   /** 部品の内側のアイコン（矢印や × など）も、描き方に合わせて切り替えるか。 */
   iconSets: boolean;
-  /** 指定プリセットのアイコンセット・効果音テーマだけを含めるか。 */
+  /** 指定プリセットの色と形・アイコンセット・効果音テーマだけを含めるか。 */
   singlePreset?: boolean;
   /** 選んだテーマを保存する名前。Web Components 版の入口に書き込む。 */
   storageKey?: string;
@@ -131,6 +131,30 @@ function pick(source: string, block: RegExp, names: readonly string[], nameOf: (
   });
 }
 
+/**
+ * tokens.css から、ほかのテーマの色と形を除く。残すテーマは `:root` にも当てるので、`data-theme` を書かなくても効く。
+ * 出入りの動き（`data-motion`）はテーマと別に選べるので、すべて残す。
+ */
+function singlePresetTokens(source: string, theme: string): string {
+  let kept = 0;
+  const result = source.replace(
+    /(?:\/\* -+ [^\n]* -+ \*\/\n)?:where\(([^{}]*)\) \{\n[^{}]*\}\n\n?/g,
+    (block, selector: string) => {
+      if (selector.includes('data-motion')) return block;
+      const dark = selector.includes("[data-mode='dark']");
+      const owner = /\[data-theme='(\w+)'\]/.exec(selector)?.[1] ?? (dark ? 'minimal' : undefined);
+      if (!owner) return block;
+      if (owner !== theme) return '';
+      kept += 1;
+      if (theme === 'minimal') return block;
+      return block.replace(selector, () => (dark ? "[data-mode='dark']" : `:root, [data-theme='${theme}'], [data-mode='light']`));
+    },
+  );
+  // 原本の書き方が変わったら、欠けたまま書き出さずに止める
+  if (kept !== (theme === 'minimal' ? 3 : 2)) throw new Error(`原本の tokens.css から ${theme} の定義を取り出せません`);
+  return `/* --single-preset により ${theme} の色と形だけを含めている */\n${result}`;
+}
+
 function singlePresetSoundEngine(baseSource: string, soundTheme: string): string {
   return `${baseSource}sounds.setTheme('${soundTheme}');\n`;
 }
@@ -201,6 +225,11 @@ function overrides(sources: Sources, { format, preset, sound, icons, animations,
   const targetPreset = PRESETS[preset];
   const keepSet = singlePreset ? (isIconSet(targetPreset.icon.variant) ? targetPreset.icon.variant : null) : undefined;
   const activeSets = singlePreset ? (keepSet ? [keepSet] : []) : [...ICON_SETS];
+
+  if (singlePreset) {
+    const id = 'trellislet/src/theme/tokens.css';
+    result.set(id, singlePresetTokens(read(id), targetPreset.ui));
+  }
 
   if (!sound) {
     result.set('kit/src/core/engine.ts', read('kit/src/core/engine.none.ts'));

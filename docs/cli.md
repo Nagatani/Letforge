@@ -277,7 +277,7 @@ React 版は `<LetforgeProvider storageKey="theme">`、Web Components 版は `--
 
 - 最初のクリックやキー入力までは鳴りません。ブラウザの制限です。
 - `--with-sound` で入るエンジンは、86 音 × 10 テーマで約 160 kB（gzip 約 38 kB）です。テーマを切り替えないなら `--single-preset` で減らせます。
-- `--single-preset` で入れたら、ほかのプリセットや音のテーマに切り替えないでください。例外になります。
+- `--single-preset` で入れたら、ほかのプリセットや音のテーマに切り替えないでください。例外になります。0.20.0 からは `tokens.css` も固定したテーマだけになるので、画面の一部に `data-theme` でほかのテーマを当てているなら、`--single-preset` は使わないでください。
 - 音量とミュートは `update({ volume })` と `toggleMute()` で変えます。`sound-engine` の `setVolume()` を直接呼んでも、Letforge の設定で上書きされます。
 - 音を止める手段を、画面に用意してください。
 

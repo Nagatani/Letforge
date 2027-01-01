@@ -5,6 +5,9 @@ import { parseAdd, run } from '../src/cli.ts';
 import { buildAddCommand } from '../src/command.ts';
 import { FORMATS } from '../src/names.ts';
 import { describe as describeCatalog, readSources } from '../src/registry.ts';
+import { resolveTokens } from '../../trellislet/src/guidelines/contrast.ts';
+import { blankComments } from '../../trellislet/src/guidelines/css.ts';
+import { PRESET_NAMES } from '../../kit/src/core/presets.ts';
 import { createApp, letforge } from './helpers.ts';
 
 const at = (app: string, path: string) => join(app, 'src/letforge', path);
@@ -124,6 +127,30 @@ describe('add', () => {
     expect(readdirSync(at(reactBrutal, 'sound-engine/themes')).sort()).toEqual(['index.ts', 'retro.ts']);
     expect(readdirSync(at(reactBrutal, 'icons/sets')).sort()).toEqual(['create.tsx', 'retro.tsx']);
     expect(readdirSync(at(reactBrutal, 'components/icon-sets')).sort()).toEqual(['retro.tsx']);
+  });
+
+  it.each(PRESET_NAMES)('--single-preset の tokens.css は、%s の見た目を変えずに、ほかのテーマを除く', (preset) => {
+    const [full, single] = [createApp(), createApp()];
+    letforge(full, 'init', '--preset', preset);
+    letforge(single, 'init', '--preset', preset, '--single-preset');
+    const resolve = (app: string, attributes: Record<string, string>) => {
+      const css = blankComments(read(app, 'theme/tokens.css'), { line: false });
+      return Object.fromEntries([...resolveTokens([{ path: 'tokens.css', css }], attributes)].map(([name, { value }]) => [name, value]).sort());
+    };
+    for (const mode of ['light', 'dark']) {
+      for (const motion of ['none', 'soft']) {
+        const attributes = { 'data-theme': preset, 'data-mode': mode, 'data-motion': motion };
+        const tokens = resolve(single, attributes);
+        expect(Object.keys(tokens).length).toBeGreaterThan(80);
+        expect(tokens).toEqual(resolve(full, attributes));
+        // data-theme を書かなくても、固定したテーマになる
+        expect(resolve(single, { 'data-mode': mode, 'data-motion': motion })).toEqual(tokens);
+      }
+    }
+    const css = read(single, 'theme/tokens.css');
+    const themes = new Set([...css.matchAll(/\[data-theme='(\w+)'\](?!:not)/g)].map((match) => match[1]));
+    expect([...themes]).toEqual([preset]);
+    expect(css.length).toBeLessThan(read(full, 'theme/tokens.css').length / 2);
   });
 
   it('--single-preset は、固定の注意と、使わなくなったファイルを知らせる', () => {

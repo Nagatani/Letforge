@@ -15,11 +15,11 @@ export interface ComponentMeta {
 export const COMPONENTS = {
   button: {
     label: 'ボタン',
-    events: ['press.primary', 'press.secondary', 'press.outline', 'press.ghost', 'press.danger'],
+    events: ['press.primary', 'press.secondary', 'press.outline', 'press.ghost', 'press.danger', 'toggle.on', 'toggle.off'],
     roles: [],
     related: ['plus', 'arrow-right'],
   },
-  'icon-button': { label: 'アイコンボタン', events: ['press.ghost'], roles: [], related: ['pencil', 'trash', 'x'] },
+  'icon-button': { label: 'アイコンボタン', events: ['press.ghost', 'toggle.on', 'toggle.off'], roles: [], related: ['pencil', 'trash', 'x'] },
   badge: { label: 'バッジ', events: [], roles: [], related: [] },
   tag: { label: 'タグ', events: ['item.remove'], roles: [], related: ['tag'] },
   avatar: { label: 'アバター', events: [], roles: [], related: [] },
@@ -39,7 +39,7 @@ export const COMPONENTS = {
   drawer: { label: 'ドロワー', events: ['drawer.open', 'drawer.close'], roles: [], related: ['menu'] },
   toast: {
     label: 'トースト',
-    events: ['toast.neutral', 'toast.success', 'toast.warning', 'toast.danger', 'toast.close'],
+    events: ['toast.neutral', 'toast.info', 'toast.success', 'toast.warning', 'toast.danger', 'toast.close'],
     roles: ['info', 'success', 'warning', 'danger'],
     related: [],
   },
