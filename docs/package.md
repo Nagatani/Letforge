@@ -3,7 +3,7 @@
 `letforge` を依存に加えて、`import` して使う方法です。コピーしたファイルを持たないので、更新は、依存の版を上げるだけで済みます。
 
 ```sh
-npm install https://github.com/Nagatani/Letforge/releases/download/v0.23.1/letforge-0.23.1.tgz
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.24.0/letforge-0.24.0.tgz
 ```
 
 > **npm には公開していません。** `npm install letforge` とは書かず、必ず上の URL を指定してください（同じ名前の別のパッケージが入るおそれがあります）。
@@ -147,8 +147,26 @@ npm install
 | **2**.0.0 | 古い書き方がなくなる | 変更履歴の手順に従う |
 
 - 名前や指定をなくすときは、先に `@deprecated` を付けて新しい書き方を示し、次のメジャー版までは両方を使えるようにします。
-- 機械的に直せる変更は、`letforge migrate` で直せるようにします。
+- 廃止予定のものを使っていると、`letforge update` と `letforge check` が、場所と代わりの書き方を示します。名前を替えるだけで済むものは、`letforge check --fix` で直せます。
 - 約束の対象は、[入口の一覧](#入口の一覧)にある名前・props・属性・イベントと、`--tl-` で始まるトークンです。HTML の構造、`tl-` で始まるクラス名、`letforge/internal/…` は含みません。
+
+### 部品の成熟度
+
+`letforge list` とショーケースで、安定していない部品に印が付きます。
+
+| 成熟度 | 意味 |
+| --- | --- |
+| 試験中 | 使えるが、props や見た目を、マイナー版でも変えることがある |
+| 安定（印なし） | 3 形式があり、操作のテストとアクセシビリティの自動検査を通っている。上の約束の対象になる |
+| 廃止予定 | 代わりがある。次のメジャー版でなくなる |
+
+### 1.0.0 にする条件
+
+次がすべてそろったら、`1.0.0` を出します。
+
+- 入力・重ねて出す面・表の部品を、VoiceOver と NVDA で確かめ、問題が残っていない（[確かめ方](https://github.com/Nagatani/Trellislet/blob/main/docs/accessibility-check.md)）
+- 直近のマイナー版 2 つで、安定した部品の名前・props・イベントをなくしていない
+- 廃止予定のものが残っていない
 
 公開している名前が減ると、テスト（`packages/cli/tests/api.txt`）が失敗します。
 

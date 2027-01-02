@@ -312,6 +312,7 @@ React 版は `<LetforgeProvider storageKey="theme">`、Web Components 版は `--
 
 - `--yes` を付けないと、npx が確認を待つことがあります。
 - 調べるファイルが 1 つもないときは、終了コードが 2 になります（0.18.0 までは 0 でした）。フォルダの指定か `check.ignore` を確かめてください。
+- 既存の画面が多いときは、`check --baseline` で今ある指摘を記録すると、増えた分だけを失敗にできます（[説明](../packages/cli/README.md#既存のプロジェクトに入れる)）。
 - 新しい版で規則が増えると、コードを変えていなくても失敗することがあります。避けたいときは、[Releases の URL](#npx-が古い版を使い続ける) で版を固定します。
 - 調べるのはソースコードだけです。押せる範囲や実際のコントラストは、[校正パネル](../packages/cli/README.md#画面の校正パネル)で見てください。
 - 校正パネルは `if (import.meta.env.DEV)` の中で読み込みます。Next.js では `process.env.NODE_ENV === 'development'` を使います。
