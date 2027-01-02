@@ -3,7 +3,7 @@
 `letforge` を依存に加えて、`import` して使う方法です。コピーしたファイルを持たないので、更新は、依存の版を上げるだけで済みます。
 
 ```sh
-npm install https://github.com/Nagatani/Letforge/releases/download/v0.23.0/letforge-0.23.0.tgz
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.23.1/letforge-0.23.1.tgz
 ```
 
 > **npm には公開していません。** `npm install letforge` とは書かず、必ず上の URL を指定してください（同じ名前の別のパッケージが入るおそれがあります）。
