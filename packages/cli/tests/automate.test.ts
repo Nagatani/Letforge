@@ -1,6 +1,7 @@
 /** 更新の PR を作る仕組み。ワークフローの中身は、gh と npx を偽物に替えて、手元の Git で実際に動かす。 */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { changesBetween } from '../src/changes.ts';
@@ -11,7 +12,14 @@ import { createApp, createPackageApp, letforge, write } from './helpers.ts';
 const read = (app: string, path: string) => readFileSync(join(app, path), 'utf8');
 const WORKFLOW = '.github/workflows/letforge-update.yml';
 const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-const old = (app: string, version: string) => writeFileSync(join(app, 'letforge.json'), read(app, 'letforge.json').replace(`"version": "${VERSION}"`, `"version": "${version}"`));
+/** 以前の版が書き出した中身に見せかける。編集済みのファイルは、記録だけを変える。 */
+const outdate = (app: string, path: string, edited = false) => {
+  const text = '/* 前の版 */\n';
+  const config = JSON.parse(read(app, 'letforge.json'));
+  config.files[path] = createHash('sha256').update(text).digest('hex').slice(0, 16);
+  writeFileSync(join(app, 'letforge.json'), JSON.stringify(config));
+  if (!edited) writeFileSync(join(app, 'src/letforge', path), text);
+};
 const manifest = (url: string, more = {}) => `${JSON.stringify({ type: 'module', ...more, dependencies: { letforge: url } }, null, 4)}\n`;
 
 describe('変更履歴', () => {
@@ -61,6 +69,44 @@ describe('update（URL で入れたパッケージ）', () => {
       expect(letforge(app, 'update').code, spec).toBe(2);
       expect(read(app, 'package.json')).toBe(manifest(spec));
     }
+  });
+});
+
+describe('update --summary（コピー）', () => {
+  const card = 'components/Card.tsx';
+  /** `version` から更新し、書き出した説明を返す。書き出さなければ空文字。 */
+  const summary = (app: string, version = '0.20.0') => {
+    const config = JSON.parse(read(app, 'letforge.json'));
+    writeFileSync(join(app, 'letforge.json'), JSON.stringify({ ...config, version }));
+    rmSync(join(app, 's.md'), { force: true });
+    letforge(app, 'update', '--summary', join(app, 's.md'));
+    return existsSync(join(app, 's.md')) ? read(app, 's.md') : '';
+  };
+
+  it('使っているファイルが変わる版だけで書き出す', () => {
+    const app = createApp();
+    letforge(app, 'add', 'card');
+    expect(summary(app)).toBe('');
+    outdate(app, card);
+    expect(summary(app)).toContain(`0.20.0 から ${VERSION}`);
+  });
+
+  it('編集したファイルは、新しい版で中身が変わったときに 1 度だけ知らせる', () => {
+    const app = createApp();
+    letforge(app, 'add', 'card');
+    write(app, { [`src/letforge/${card}`]: '// 自分のもの\n' });
+    expect(summary(app)).toBe('');
+    outdate(app, card, true);
+    expect(summary(app)).toContain(`src/letforge/${card}`);
+    expect(JSON.parse(read(app, 'letforge.json')).skipped).toHaveProperty([card]);
+    expect(summary(app)).toBe('');
+    // 続けて別の版で変わったら、また知らせる
+    const config = JSON.parse(read(app, 'letforge.json'));
+    writeFileSync(join(app, 'letforge.json'), JSON.stringify({ ...config, skipped: { [card]: 'older' } }));
+    expect(summary(app)).toContain(`src/letforge/${card}`);
+    // 取り込んだら、記録も消える
+    letforge(app, 'update', '--force');
+    expect(JSON.parse(read(app, 'letforge.json'))).not.toHaveProperty('skipped');
   });
 });
 
@@ -170,7 +216,11 @@ describe.skipIf(process.platform === 'win32')('ワークフローの中身', () 
     letforge(app, 'add', 'button', 'card');
     letforge(app, 'guide', '--write', join(app, 'AGENTS.md').slice(app.length + 1));
     write(app, { 'src/letforge/components/Card.tsx': `${read(app, 'src/letforge/components/Card.tsx')}// 自分の変更\n` });
-    old(app, version);
+    if (version !== VERSION) {
+      outdate(app, 'components/Button.module.css');
+      outdate(app, 'components/Card.tsx', true);
+    }
+    writeFileSync(join(app, 'letforge.json'), JSON.stringify({ ...JSON.parse(read(app, 'letforge.json')), version }));
     letforge(app, 'automate');
     git(app, 'init', '--bare', '.git/remote');
     git(app, 'remote', 'add', 'origin', join(app, '.git/remote'));
@@ -191,6 +241,7 @@ describe.skipIf(process.platform === 'win32')('ワークフローの中身', () 
     expect(git(app, 'ls-remote', 'origin')).toContain(`refs/heads/letforge/update-${VERSION}`);
     const files = git(app, 'show', '--name-only', '--format=', 'HEAD').split('\n');
     expect(files).toContain('letforge.json');
+    expect(files).toContain('src/letforge/components/Button.module.css');
     expect(files).not.toContain('build.log');
     expect(read(app, 'src/letforge/components/Card.tsx')).toContain('// 自分の変更');
   });

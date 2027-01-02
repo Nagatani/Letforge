@@ -31,6 +31,8 @@ export interface Project extends Install {
   dir: string;
   /** 書き出したファイルのハッシュ。利用者が編集したかどうかを見分ける。 */
   files: Record<string, string>;
+  /** 編集済みのため取り込まなかった、新しい内容のハッシュ。同じ内容を何度も知らせないために使う。 */
+  skipped?: Record<string, string>;
   check?: CheckConfig;
 }
 
@@ -92,7 +94,7 @@ export function readProject(cwd: string): Project | null {
     throw broken('JSON の形式が正しくありません');
   }
   if (!isObject(data)) throw broken('オブジェクトではありません');
-  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, storageKey, useClient, version, files, check } = data;
+  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, storageKey, useClient, version, files, skipped, check } = data;
   if (version !== undefined && !isVersion(version)) throw broken('version が正しくありません');
   if (storageKey !== undefined && !isStorageKey(storageKey)) throw broken('storageKey が正しくありません');
   if (typeof dir !== 'string') throw broken('dir がありません');
@@ -123,6 +125,7 @@ export function readProject(cwd: string): Project | null {
     ...(storageKey !== undefined && { storageKey }),
     ...(typeof useClient === 'boolean' && { useClient }),
     files: isObject(files) ? (files as Record<string, string>) : {},
+    ...(isObject(skipped) && { skipped: skipped as Record<string, string> }),
     ...(check !== undefined && { check: readCheck(check, broken) }),
   };
 }
@@ -132,6 +135,10 @@ export interface Result {
   updated: string[];
   /** 利用者が編集していたため、書き換えなかったファイル。 */
   kept: string[];
+  /** `kept` のうち、新しい版で中身が変わっているもの。 */
+  behind: string[];
+  /** 前に更新したときから、利用者に届く内容が変わったか。 */
+  changed: boolean;
   /** 以前に書き出したが、今の構成では使わないファイル。消さずに知らせる。 */
   unused: string[];
 }
@@ -181,8 +188,9 @@ export function writeFiles(
 ): Result {
   const forced = typeof force === 'function' ? force : () => force;
   const unused = Object.keys(project.files).filter((name) => !files.has(name) && existsSync(join(cwd, project.dir, name)));
-  const result: Result = { created: [], updated: [], kept: [], unused };
+  const result: Result = { created: [], updated: [], kept: [], behind: [], changed: false, unused };
   const hashes = { ...project.files };
+  const skipped: Record<string, string> = {};
   for (const [name, code] of files) {
     const path = join(cwd, project.dir, name);
     const current = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
@@ -194,9 +202,16 @@ export function writeFiles(
     }
     if (normalized !== undefined && hash(normalized) !== project.files[name] && !forced(name)) {
       result.kept.push(name);
+      const next = hash(code);
+      if (next !== project.files[name]) {
+        result.behind.push(name);
+        skipped[name] = next;
+        if (next !== project.skipped?.[name]) result.changed = true;
+      }
       continue;
     }
     result[current === undefined ? 'created' : 'updated'].push(name);
+    result.changed = true;
     hashes[name] = hash(code);
     if (dryRun) continue;
     mkdirSync(dirname(path), { recursive: true });
@@ -204,7 +219,8 @@ export function writeFiles(
   }
   if (!dryRun) {
     const sorted = Object.fromEntries(Object.entries(hashes).sort(([a], [b]) => (a < b ? -1 : 1)));
-    writeFileSync(join(cwd, CONFIG_FILE), `${JSON.stringify({ ...project, version: VERSION, files: sorted }, null, 2)}\n`);
+    const { skipped: _, ...rest } = project;
+    writeFileSync(join(cwd, CONFIG_FILE), `${JSON.stringify({ ...rest, version: VERSION, files: sorted, ...(Object.keys(skipped).length > 0 && { skipped }) }, null, 2)}\n`);
   }
   return result;
 }

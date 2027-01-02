@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.22.1/letforge-0.22.1.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22.2.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -64,7 +64,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.22.1/letforge-0.22
 | `--storage-key <名前>` | 選んだテーマを、この名前でブラウザに保存する |
 | `--use-client` | `'use client'` を付ける。Next.js などでは、指定しなくても付く（React のみ） |
 | `--force` | 編集済みのファイルも上書きする。`add` では、そのコマンドに書いたものだけ |
-| `--summary <ファイル>` | `update` だけ。変更点と、残したファイルを Markdown で書き出す |
+| `--summary <ファイル>` | `update` だけ。新しい版でファイルが変わるとき、変更点と残したファイルを Markdown で書き出す |
 | `--allow-older` | 新しい版で作られたプロジェクトでも、止まらずに書き戻す |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
 | `--cwd <フォルダ>` | 対象のプロジェクト |

@@ -135,7 +135,7 @@ ${sub ? `    defaults:\n      run:\n        working-directory: ${JSON.stringify(
           # 終了コード 1 は、編集したファイルを残したという知らせ
           npx --yes "$LETFORGE" update --summary "$SUMMARY" || [ $? -eq 1 ]
           if [ ! -f "$SUMMARY" ]; then
-            echo "新しい版はありません"
+            echo "更新するものはありません"
             exit 0
           fi
 ${guide ? `          npx --yes "$LETFORGE" guide --write ${quote(guide)}\n` : ''}          echo "version=$version" >> "$GITHUB_OUTPUT"
