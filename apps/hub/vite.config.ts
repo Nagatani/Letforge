@@ -13,7 +13,9 @@ function catalog(): Plugin {
     load(source) {
       if (source !== `\0${id}`) return;
       const pkg = readFileSync(new URL('../../packages/cli/package.json', import.meta.url), 'utf8');
-      return `export const catalog = ${JSON.stringify(describe(readSources()))};
+      const sources = readSources();
+      return `export const catalog = ${JSON.stringify(describe(sources))};
+export const tokensCss = ${JSON.stringify(sources.get('trellislet/src/theme/tokens.css'))};
 export const version = ${JSON.stringify(JSON.parse(pkg).version)};`;
     },
   };

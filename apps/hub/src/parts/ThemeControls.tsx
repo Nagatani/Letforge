@@ -1,4 +1,4 @@
-import { DENSITIES, ICON_VARIANTS, MOTION_THEMES, PRESETS, PRESET_NAMES, SOUND_THEMES, TEXT_SIZES, type Density, type ModeSetting, type MotionTheme, type SoundTheme, type TextSize, type UiTheme } from '@letforge/kit';
+import { CONTRASTS, DENSITIES, ICON_VARIANTS, MOTION_THEMES, PRESETS, PRESET_NAMES, SOUND_THEMES, TEXT_SIZES, type Contrast, type Density, type ModeSetting, type MotionTheme, type SoundTheme, type TextSize, type UiTheme } from '@letforge/kit';
 import { Button, Icon, Modal, Select, Slider, Switch, useLetforge } from '@letforge/kit/react';
 import { PlayIcon, UndoIcon } from 'glyphlet/react/switchable';
 import { useState } from 'react';
@@ -12,6 +12,7 @@ const MODES: Array<{ value: ModeSetting; label: string }> = [
 
 const TEXT_SIZE_LABEL: Record<TextSize, string> = { sm: '小', md: '標準', lg: '大', xl: '特大' };
 const DENSITY_LABEL: Record<Density, string> = { normal: '通常', touch: 'タッチ向け（48px 以上）', auto: '端末に合わせる' };
+const CONTRAST_LABEL: Record<Contrast, string> = { normal: '通常', more: '高くする', auto: 'OS の設定に合わせる' };
 
 /** UI・アイコン・音・動きを個別に上書きする操作。 */
 export function ThemeControls() {
@@ -44,6 +45,12 @@ export function ThemeControls() {
         value={settings.density ?? 'normal'}
         options={DENSITIES.map((name) => ({ value: name, label: DENSITY_LABEL[name] }))}
         onValueChange={(value) => update({ density: value as Density })}
+      />
+      <Select
+        label="コントラスト"
+        value={settings.contrast ?? 'normal'}
+        options={CONTRASTS.map((name) => ({ value: name, label: CONTRAST_LABEL[name] }))}
+        onValueChange={(value) => update({ contrast: value as Contrast })}
       />
       <Select
         label="アイコン"

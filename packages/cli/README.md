@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.25.0/letforge-0.25.0.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -32,6 +32,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.25.0/letforge-0.25
 | `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 | `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--fix`、`--baseline`、`--format`） |
 | `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
+| `letforge tokens [--write <フォルダ>]` | 色や寸法を、Figma などで読める JSON にする（[説明](#色や寸法を-json-で書き出す)） |
 | `letforge eject <部品...>` | パッケージの部品を、自分のファイルとして取り出す（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#部品を取り出す)） |
 | `letforge migrate` | コピーで使っているプロジェクトを、パッケージに切り替える（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#コピーから切り替える)） |
 | `letforge --version` | CLI の版を表示する |
@@ -118,6 +119,8 @@ npx https://nagatani.github.io/Letforge/letforge.tgz add --templates list,form
 ### 押せる範囲をタッチ向けに広げる
 
 `update({ density: 'touch' })` で、部品の押せる範囲が 48px 以上になります。`'auto'` は、指で操作する端末だけ広げます。最初から使うなら `initial={{ preset: 'soft', density: 'auto' }}` です。HTML に直接書くなら `data-density` です（[Trellislet の README](https://github.com/Nagatani/Trellislet#タッチ向けの寸法)）。
+
+`update({ contrast: 'more' })` で、テーマの色味を保ったまま、文字と線が濃くなります。`'auto'` は、OS でコントラストを上げている人にだけ効きます。HTML に直接書くなら `data-contrast` です（[説明](https://github.com/Nagatani/Trellislet#見やすさの設定)）。
 
 ### モーダルや通知の動き
 
@@ -275,12 +278,14 @@ color: #e60012;
   "check": {
     "ignore": ["src/legacy"],
     "off": { "raw-duration": "動きの長さは演出の担当が決めるため" },
-    "modes": ["light"]
+    "modes": ["light"],
+    "terms": { "会員": ["ユーザー", "メンバー"], "お問い合わせ": ["問い合わせ"] }
   }
 }
 ```
 
-`modes` は、明るい表示か暗い表示の片方しか使わないときに指定します。
+- `modes`：明るい表示か暗い表示の片方しか使わないときに指定します。
+- `terms`：使う言葉と、代わりに書いてしまいやすい言葉です。画面に出る文字（タグの中と、`label` や `title` など）に使わない言葉があると、`term` の規則で知らせます。`letforge guide` の指示書にも載ります。
 
 ### CI で確かめる
 
@@ -313,6 +318,22 @@ VS Code なら、`.vscode/tasks.json` に次を書き、「タスクの実行」
   ]
 }
 ```
+
+### 色や寸法を JSON で書き出す
+
+デザインの道具や、CSS を使わないアプリに、同じ色と寸法を渡せます。
+
+```sh
+letforge tokens --write design-tokens
+letforge tokens --write figma-tokens --format figma
+```
+
+- `dtcg`（既定）：[Design Tokens の標準形式 2025.10](https://www.designtokens.org/tr/2025.10/format/) です。テーマと明暗ごとのファイルと、それらを切り替える `letforge.resolver.json` を書き込みます。
+- `figma`：Figma が読み込める値だけにします。寸法は px、時間は秒、書体は先頭の 1 つになります。影と緩急は入りません。
+- プロジェクトの中で実行すると、置いてある `tokens.css` を使います。ほかの CSS で上書きした色は入りません。
+- `calc()` と文字の倍率は、既定の大きさ（1rem = 16px）で計算した値になります。標準の形式で表せない値（`em`、`filter`、`steps()` など）は、`$extensions` の `cssOnly` に CSS のまま残します。
+
+Figma には、Variables の画面にファイルを読み込ませます。ファイルごとに、モードが 1 つできます（[Figma の説明](https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables)。有料プランが必要）。Figma の公開された条件に合わせて作っていますが、実際の読み込みはまだ確かめていません。
 
 ### AI に規則を伝える
 

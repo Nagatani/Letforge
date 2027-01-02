@@ -22,6 +22,8 @@ export interface CheckConfig {
   off?: Partial<Record<RuleId, string>>;
   /** 使う明るさ。片方しか使わないときに指定する。 */
   modes?: Array<'light' | 'dark'>;
+  /** 使う言葉 → 使わない言葉。 */
+  terms?: Record<string, string[]>;
 }
 
 export interface Skipped {
@@ -71,7 +73,7 @@ const isStrings = (value: unknown): value is string[] => Array.isArray(value) &&
 
 export function readCheck(value: unknown, broken: (reason: string) => UsageError): CheckConfig {
   if (!isObject(value)) throw broken('check がオブジェクトではありません');
-  const { ignore, off, modes } = value;
+  const { ignore, off, modes, terms } = value;
   if (ignore !== undefined && !isStrings(ignore)) throw broken('check.ignore は、パスの配列で書いてください');
   if (modes !== undefined && !(isStrings(modes) && modes.length > 0 && modes.every((mode) => mode === 'light' || mode === 'dark'))) {
     throw broken('check.modes は、"light" と "dark" の配列で書いてください');
@@ -83,10 +85,19 @@ export function readCheck(value: unknown, broken: (reason: string) => UsageError
       if (typeof reason !== 'string' || !reason.trim()) throw broken(`check.off の ${rule} に、外す理由を書いてください`);
     }
   }
+  if (terms !== undefined) {
+    if (!isObject(terms) || !Object.values(terms).every((words) => isStrings(words) && words.every(Boolean))) {
+      throw broken('check.terms は、{ "使う言葉": ["使わない言葉"] } の形で書いてください');
+    }
+    for (const [use, words] of Object.entries(terms)) {
+      if ((words as string[]).includes(use)) throw broken(`check.terms の「${use}」が、使う言葉と使わない言葉の両方にあります`);
+    }
+  }
   return {
     ...(ignore !== undefined && { ignore: ignore.map((path) => path.replace(/^\.\//, '').replace(/\/+$/, '')) }),
     ...(off !== undefined && { off: off as CheckConfig['off'] }),
     ...(modes !== undefined && { modes: modes as CheckConfig['modes'] }),
+    ...(terms !== undefined && { terms: terms as CheckConfig['terms'] }),
   } as CheckConfig;
 }
 

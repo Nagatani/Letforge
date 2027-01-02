@@ -37,7 +37,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 コピーする場合は、次のように実行します。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.25.0/letforge-0.25.0.tgz add button modal toast --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。

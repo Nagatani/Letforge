@@ -76,6 +76,16 @@ describe('check', () => {
     expect(JSON.parse(readFileSync(join(app, 'letforge.json'), 'utf8')).check.off).toHaveProperty('raw-color', '旧画面のため');
   });
 
+  it('決めた言葉と違う書き方を知らせ、指示書にも載せる', () => {
+    const app = createApp();
+    letforge(app, 'init');
+    put(app, 'src/A.tsx', 'export const A = () => <p>ユーザーを追加しました</p>;\n');
+    expect(rules(app)).toEqual([]);
+    configure(app, { terms: { 会員: ['ユーザー'] } });
+    expect(rules(app)).toEqual(['src/A.tsx term']);
+    expect(letforge(app, 'guide').output).toMatch(/会員.*ユーザー/);
+  });
+
   it('設定の誤りを、直し方と一緒に知らせる', () => {
     const app = createApp();
     letforge(app, 'init');
@@ -83,6 +93,9 @@ describe('check', () => {
       [{ off: { 'raw-color': '' } }, '外す理由'],
       [{ off: { nothing: 'x' } }, 'letforge list rules'],
       [{ ignore: 'src' }, '配列'],
+      [{ terms: ['会員'] }, '使う言葉'],
+      [{ terms: { 会員: 'ユーザー' } }, '使う言葉'],
+      [{ terms: { 会員: ['会員'] } }, '両方'],
       [{ modes: ['sepia'] }, 'light'],
     ] as const) {
       configure(app, check);

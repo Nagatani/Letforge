@@ -55,6 +55,10 @@ describe('テーマの連動', () => {
     controller.update({ density: 'touch' });
     controller.setPreset('soft');
     expect(root.dataset.density).toBe('touch');
+    controller.update({ contrast: 'more' });
+    expect(root.dataset.contrast).toBe('more');
+    expect(sanitizeSettings({ contrast: 'more' })).toEqual({ contrast: 'more' });
+    expect(sanitizeSettings({ contrast: 'max' })).toEqual({});
     expect(sanitizeSettings({ density: 'auto' })).toEqual({ density: 'auto' });
     expect(sanitizeSettings({ density: 'tiny' })).toEqual({});
     disconnect();

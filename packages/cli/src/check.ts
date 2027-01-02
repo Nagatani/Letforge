@@ -60,7 +60,7 @@ export type CheckTarget = Pick<Project, 'dir' | 'format' | 'preset' | 'check' | 
 
 export function checkProject(cwd: string, project: CheckTarget | null, originalTokens: string, targets: readonly string[] = [], deprecations?: readonly Deprecation[]): CheckResult {
   const dir = project?.dir ?? DEFAULT_DIR;
-  const { ignore = [], off = {}, modes } = project?.check ?? {};
+  const { ignore = [], off = {}, modes, terms } = project?.check ?? {};
   const files = collect(cwd, [dir, ...ignore]);
   const tokensPath = `${dir}/theme/tokens.css`;
   // パッケージで使うときは、手元に原本がない
@@ -83,6 +83,7 @@ export function checkProject(cwd: string, project: CheckTarget | null, originalT
     isLibrary: libraryTest(cwd, dir),
     off: Object.keys(off) as Array<keyof typeof off>,
     ...(modes && { modes }),
+    ...(terms && { terms }),
     ...(deprecations && { deprecations }),
   }).filter(({ path }) => selected(path));
   return { findings, checked: files.filter(({ path }) => selected(path)).length };
@@ -240,6 +241,7 @@ export function guideFor(project: CheckTarget, runner: string): string {
     theme: project.preset,
     checkCommand: `${runner} check`,
     addCommand: `${runner} add`,
+    ...(project.check?.terms && { terms: project.check.terms }),
   });
 }
 
