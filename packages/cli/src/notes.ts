@@ -29,6 +29,9 @@ export function usesServerComponents(cwd: string): boolean {
   return ['next', 'waku', '@vitejs/plugin-rsc'].some((name) => manifest.includes(`"${name}":`));
 }
 
+/** shadcn の CLI などで先に置いた部品が、`'use client'` 付きか。付いていれば、それに合わせる。 */
+export const hasDirective = (dir: string): boolean => read(join(dir, 'kit/react/context.ts')).startsWith("'use client'");
+
 /** アプリが使っているフレームワーク。 */
 export function frameworksOf(cwd: string): Framework[] {
   const manifest = read(join(cwd, 'package.json'));

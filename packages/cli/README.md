@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.27.0/letforge-0.27.0.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.28.0/letforge-0.28.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -32,7 +32,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.27.0/letforge-0.27
 | `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
 | `letforge show <部品...>` | 部品の props・イベント・見本・使い分けを表示する（`--react` `--wc` `--json`） |
 | `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--fix`、`--baseline`、`--format`） |
-| `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
+| `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する。`--checklist` で、人が確かめるアクセシビリティの項目を出力する |
 | `letforge mcp` | AI の道具に、部品の説明と検査を渡す MCP サーバーを動かす（[説明](#ai-に規則を伝える)） |
 | `letforge tokens [--write <フォルダ>]` | 色や寸法を、Figma などで読める JSON にする（[説明](#色や寸法を-json-で書き出す)） |
 | `letforge eject <部品...>` | パッケージの部品を、自分のファイルとして取り出す（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#部品を取り出す)） |
@@ -369,6 +369,12 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 ```
 
 規則、トークン、導入済みの部品の使い分けを書き込みます。書き換えるのは印で囲んだ範囲だけで、ほかの文章には触れません。部品を足したら、もう一度実行してください。
+
+検査では分からないことは、人が確かめます。WCAG 2.2 のレベル A・AA に沿ったチェックリストを出せます。検査に通り、項目をすべて確かめても、準拠を保証するものではありません。[達成基準ごとの受け持ち](https://github.com/Nagatani/Trellislet/blob/main/docs/wcag.md)も参照してください。
+
+```sh
+letforge guide --checklist > accessibility.md
+```
 
 部品の細かい使い方は、使う部品の分だけを読ませます。
 

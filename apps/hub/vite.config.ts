@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, readSources } from '@letforge/cli/registry';
 import { llmsFiles } from '@letforge/cli/render';
+import { shadcnFiles } from '@letforge/cli/shadcn';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -22,13 +23,14 @@ export const version = ${JSON.stringify(JSON.parse(pkg).version)};`;
   };
 }
 
-/** AI 向けの文書（llms.txt と、部品ごとの Markdown）を置く。 */
-function llms(): Plugin {
+/** AI 向けの文書（llms.txt と、部品ごとの Markdown）と、shadcn の CLI 用の部品を置く。 */
+function data(): Plugin {
   return {
-    name: 'letforge-llms',
+    name: 'letforge-data',
     apply: 'build',
     generateBundle() {
-      for (const [fileName, source] of llmsFiles(readSources())) this.emitFile({ type: 'asset', fileName, source });
+      const sources = readSources();
+      for (const [fileName, source] of [...llmsFiles(sources), ...shadcnFiles(sources)]) this.emitFile({ type: 'asset', fileName, source });
     },
   };
 }
@@ -36,7 +38,7 @@ function llms(): Plugin {
 export default defineConfig({
   // GitHub Pages のサブパスでも動くように相対パスで出力する
   base: './',
-  plugins: [react(), catalog(), llms()],
+  plugins: [react(), catalog(), data()],
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],

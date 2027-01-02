@@ -2,6 +2,23 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.28.0（2027-01-03）
+
+### 追加
+
+- 部品（試験中）
+  - `DateRangePicker`：開始日と終了日を、手で打つか 1 つのカレンダーで選ぶ。「今月」「先月」「今年度」などの候補を出せる
+  - `TimeInput`：「930」「9時半」「午後3時」を読み取る時刻の欄。刻みと範囲を指定でき、`25:00` のような書き方も認められる
+  - `Stack`・`Inline`・`Grid`・`Container`：並びと余白を、CSS を書かずに決める。間隔は `--tl-space-1`〜`6` から選ぶ
+- `letforge guide --checklist`：検査では分からないアクセシビリティの項目を、WCAG 2.2 のレベル A・AA に沿って、人が確かめるための一覧にする（[達成基準ごとの受け持ち](https://github.com/Nagatani/Trellislet/blob/main/docs/wcag.md)）
+
+- React 版の部品を、shadcn の CLI でも入れられるようにした：`npx shadcn add https://nagatani.github.io/Letforge/r/button.json`。同じ内容のファイルが入り、あとから `letforge add` で引き継げる（[できないこと](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md#shadcn-の-cli-で入れる)）
+
+### 変更
+
+- 画面のひな形は、`screens.css` の代わりに新しい並びの部品を使う。置いてある画面と `screens.css` は変わらず、そのまま使える
+- 規則の根拠に示す達成基準の名前を、WAIC の新しい日本語訳にそろえた
+
 ## 0.27.0（2027-01-03）
 
 ### 追加

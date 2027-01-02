@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
-import { MATURITY_LABELS, type Deprecation } from '../../trellislet/src/guidelines/index.ts';
+import { MATURITY_LABELS, renderChecklist, type Deprecation } from '../../trellislet/src/guidelines/index.ts';
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
@@ -26,6 +26,7 @@ import {
   unwired,
   usages,
   frameworksOf,
+  hasDirective,
   usesServerComponents,
 } from './notes.ts';
 import { applyMigration, dependsOnPackage, eject, packageUrl, planMigration, readPackageProject, replacePackageUrl, writeEjected, type PackageProject } from './package.ts';
@@ -139,6 +140,7 @@ check
 
 guide
   --write <ファイル> AGENTS.md などに書き込む。印で囲んだ範囲だけを書き換える
+  --checklist        人が確かめるアクセシビリティの項目を出力する
 
 tokens
   --format <形式>    ${TOKEN_FORMATS.join(' | ')} | css（既定は dtcg）。figma は、Figma が読み込める値だけにする。css は --theme の分だけ
@@ -245,7 +247,7 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
     throw new UsageError(`--storage-key に使えるのは、半角の英数字と . _ : - です: ${storageKey}`);
   }
   const existing = loadProject(cwd, values['allow-older']);
-  const useClient = values['use-client'] || (existing?.useClient ?? usesServerComponents(cwd));
+  const useClient = values['use-client'] || (existing?.useClient ?? (usesServerComponents(cwd) || hasDirective(join(cwd, dir ?? DEFAULT_DIR))));
   // 型は、使っているフレームワークの分だけを置く。ないものを宣言すると、型検査で誤りになる
   const frameworks = (existing?.format ?? format) === 'wc' ? { frameworks: frameworksOf(cwd) } : {};
   if (!existing) {
@@ -1104,9 +1106,15 @@ function runCheck(args: string[], output: Output): number {
 
 function guide(args: string[], output: Output): number {
   const { log } = output;
-  const { values, positionals } = parse(args, { write: { type: 'string' }, cwd: { type: 'string' } });
+  const { values, positionals } = parse(args, { write: { type: 'string' }, checklist: { type: 'boolean', default: false }, cwd: { type: 'string' } });
   if (positionals.length > 0) throw new UsageError(`書き込み先は --write で指定してください。例: letforge guide --write ${positionals[0]}`);
   const cwd = openDirectory(values.cwd);
+  if (values.checklist) {
+    // 確かめた結果を書き込むファイルなので、上書きしない
+    if (values.write !== undefined) throw new UsageError('--checklist は、ファイルに書き込めません。結果を書き足すものなので、letforge guide --checklist > accessibility.md のように新しいファイルへ出力してください');
+    log(renderChecklist().trimEnd());
+    return 0;
+  }
   const packaged = readPackageProject(cwd);
   const project = packaged ? null : requireProject(cwd, true);
   warnOlder(output, project);

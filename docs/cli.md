@@ -8,6 +8,7 @@
 - [部品を足すとき](#部品を足すとき)
 - [コピーしたファイルの扱い](#コピーしたファイルの扱い)
 - [新しい版に更新する](#新しい版に更新する)
+- [shadcn の CLI で入れる](#shadcn-の-cli-で入れる)
 - [やめる・作り直す](#やめる作り直す)
 - [プロジェクトの設定](#プロジェクトの設定)
 - [check と CI](#check-と-ci)
@@ -203,6 +204,34 @@ Prettier や Biome を使っていて、外していないときは、はじめ�
 5. `letforge guide --write AGENTS.md` を使っていれば、もう一度実行する（忘れていれば知らせます）。
 
 いまの版と、編集したファイルの一覧は `letforge status` で見られます。
+
+## shadcn の CLI で入れる
+
+使い慣れた道具で試せるように、React 版（CSS Modules）の部品を [shadcn の registry](https://ui.shadcn.com/docs/registry) の形でも公開しています。`components.json` も Tailwind CSS も要りません。
+
+```sh
+npx shadcn@latest add https://nagatani.github.io/Letforge/r/button.json
+```
+
+[部品の一覧](https://nagatani.github.io/Letforge/r/registry.json)にある名前は、CLI と同じです。`src/letforge/` に、CLI と同じ内容のファイルを置きます。入口で `./letforge/theme/tokens.css` を読み込み、`./letforge/components/Button` から使ってください。
+
+この方法では、次のことはできません。
+
+| できないこと | 代わり |
+| --- | --- |
+| 効果音と、部品に合わせたアイコンの連動 | `letforge add button --with-sound --with-icons` |
+| 自分の変更を残した更新（shadcn では、上書きするかどうかだけを選ぶ） | `letforge update` |
+| `./letforge` からまとめて読み込む `index.ts`、画面のひな形、アイコン、動き | `letforge add` |
+| `@layer` 版と Web Components 版、テーマを絞った軽い CSS、自分で作ったテーマ | `letforge init` の `--format` `--single-preset` `--theme` |
+| 書き出し先の変更 | `letforge init --dir` |
+
+**あとから CLI に移る**には、入れた部品の名前を並べて `letforge add` を実行します。
+
+```sh
+npx https://nagatani.github.io/Letforge/letforge.tgz add button modal
+```
+
+同じ版なら、置いてあるファイルは書き換わらず、`letforge.json` と `index.ts` だけが加わります。古い版を入れていた場合や編集した場合は、違うファイルを知らせて、そのまま残します。自分の変更がなければ、`--force` を付けて新しくしてください。
 
 ## やめる・作り直す
 

@@ -45,9 +45,9 @@ export function writeTemplates(cwd: string, dir: string, names: readonly string[
   if (names.length === 0) return result;
   const target = templatesDir(dir);
   const screens = TEMPLATES.filter(({ name }) => names.includes(name)).map(({ file }) => `${file}.tsx`);
-  for (const name of [...screens, 'useLoad.ts', 'screens.css']) {
+  for (const name of [...screens, 'useLoad.ts']) {
     const path = join(cwd, target, name);
-    const code = (!useClient || name.endsWith('.css') ? '' : "'use client';\n\n") + sourceOf(sources, name).replace("from '../components'", `from '${library}'`);
+    const code = (useClient ? "'use client';\n\n" : '') + sourceOf(sources, name).replace("from '../components'", `from '${library}'`);
     if (existsSync(path)) {
       if (!screens.includes(name) || readFileSync(path, 'utf8').replaceAll('\r\n', '\n') === code) continue;
       if (!force) {
