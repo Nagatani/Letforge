@@ -1,4 +1,6 @@
 /** 導入したい内容から、書き出すファイルの一覧を求める純粋関数。 */
+import { editorFiles, type Framework } from './editor.ts';
+import { brandCss, brandSettings, decodeBrand, type Brand } from './brand.ts';
 import { COMPONENTS, type ComponentName } from '../../kit/src/core/components.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
 import { PRESETS, type PresetName } from '../../kit/src/core/presets.ts';
@@ -10,6 +12,8 @@ export type Sources = ReadonlyMap<string, string>;
 export interface Install {
   format: Format;
   preset: PresetName;
+  /** 自分で作ったテーマのコード。元のテーマは `preset` と同じ。 */
+  theme?: string;
   /** 部品名 → 音やアイコンを配線したものを使うか。 */
   components: Partial<Record<ComponentName, { wired: boolean }>>;
   sound: boolean;
@@ -28,6 +32,8 @@ export interface Install {
   storageKey?: string;
   /** `'use client'` を付けるか。Next.js などのサーバーコンポーネントから読み込むときに要る。 */
   useClient?: boolean;
+  /** Web Components 版で、要素の型を置くフレームワーク。 */
+  frameworks?: Framework[];
 }
 
 export interface AddRequest {
@@ -224,17 +230,30 @@ export function renderStyledIcon(name: IconName, options: StyledIconOptions = {}
   return narrowed;
 }
 
+/** 読めることは、設定を読むときに確かめてある。 */
+function readBrand(code: string): Brand {
+  const brand = decodeBrand(code);
+  if (typeof brand === 'string') throw new Error(brand);
+  return brand;
+}
+
 /** 使うアイコンだけに絞った原本や、不要な機能の空の実装に差し替える。 */
-function overrides(sources: Sources, { format, preset, sound, icons, animations, iconSets, singlePreset }: Install): Map<string, string> {
+function overrides(sources: Sources, { format, preset, theme, sound, icons, animations, iconSets, singlePreset }: Install): Map<string, string> {
   const read = (id: string) => sources.get(id)!;
   const result = new Map<string, string>();
-  const targetPreset = PRESETS[preset];
+  const brand = theme === undefined ? undefined : readBrand(theme);
+  const { icon, sound: soundName } = brand ? brandSettings(brand) : {};
+  const targetPreset = { ...PRESETS[preset], ...(icon && { icon }), ...(soundName && { sound: soundName }) };
   const keepSet = singlePreset ? (isIconSet(targetPreset.icon.variant) ? targetPreset.icon.variant : null) : undefined;
   const activeSets = singlePreset ? (keepSet ? [keepSet] : []) : [...ICON_SETS];
 
   if (singlePreset) {
     const id = 'trellislet/src/theme/tokens.css';
     result.set(id, singlePresetTokens(read(id), targetPreset.ui));
+  }
+  if (brand) {
+    const id = 'trellislet/src/theme/tokens.css';
+    result.set(id, `${(result.get(id) ?? read(id)).trimEnd()}\n\n${brandCss(read(id), brand, { single: singlePreset === true })}`);
   }
 
   if (!sound) {
@@ -395,9 +414,14 @@ ${roles.map(([role, icon]) => `  ${role}: ${pascal(icon)}Icon,`).join('\n')}
 
 export const INDEX_NOTE = '// 導入済みの部品の入口。`letforge add` のたびに作り直されるので、直接編集しない。\n';
 
-function indexSource({ format, preset, components, sound, icons, animations, motion, storageKey }: Install): string {
+/** 設定を、TypeScript の書き方にする。 */
+export const literal = (value: object): string =>
+  `{ ${Object.entries(value).map(([name, item]) => `${name}: ${typeof item === 'object' ? literal(item as object) : `'${item}'`}`).join(', ')} }`;
+
+function indexSource({ format, preset, theme, components, sound, icons, animations, motion, storageKey }: Install): string {
   const motionExport = motion ? "export * from './motion/index';\n" : '';
   const names = Object.keys(components).sort() as ComponentName[];
+  const settings = theme === undefined ? undefined : literal(brandSettings(readBrand(theme)));
   if (format === 'wc') {
     const elements = [...new Set(names.map(elementName))].map((name) => `import './web-components/${name}';\n`);
     return `${INDEX_NOTE}${motion && sound ? "import { createSoundMotion } from './kit/core/motion-sound';\n" : ''}import { startLetforge } from './kit/elements/index';
@@ -405,7 +429,7 @@ ${elements.join('')}
 export * from './kit/elements/index';
 ${animations.length > 0 ? "export * from './icons/animations/index';\n" : ''}${motionExport}
 /** 読み込むと、ページ全体の tl-* 要素にテーマ・音・アイコンの連動が付く。 */
-export const letforge = startLetforge({ initial: { preset: '${preset}' }${storageKey ? `, storageKey: '${storageKey}'` : ''} });
+export const letforge = startLetforge({ initial: ${settings ?? `{ preset: '${preset}' }`}${storageKey ? `, storageKey: '${storageKey}'` : ''} });
 ${
       motion && sound ? `
 /** 動きと、拍の合う音を同時に出す。 */\nexport const animateWithSound = createSoundMotion(letforge);\n` : ''
@@ -416,7 +440,7 @@ ${
 export { useLetforge, useSound } from './kit/react/context';
 export { Icon, IconLabel } from './kit/react/Icon';
 export { LetforgeProvider } from './kit/react/LetforgeProvider';
-${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.length > 0 ? "export * from './icons/animations';\n" : ''}${
+${settings ? `\n/** 自分のテーマ（${theme}）の最初の設定。LetforgeProvider の initial に渡す。 */\nexport const themeSettings = ${settings} as const;\n\n` : ''}${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.length > 0 ? "export * from './icons/animations';\n" : ''}${
     motion ? `${motionExport}export * from './${sound ? 'kit/react/Motion' : 'motion/react'}';\n` : ''
   }${names
     .map((name) => `export * from './${components[name]!.wired ? 'kit/react' : dir}/${pascal(name)}';\n`)
@@ -484,5 +508,9 @@ export function plan(sources: Sources, install: Install): Map<string, string> {
     files.set(target, (install.useClient && format !== 'wc' ? clientDirective(target, code) : '') + code.replace(SOURCE_NOTE, ''));
   }
   files.set('index.ts', indexSource(install));
+  const elements = [...new Set((Object.keys(components) as ComponentName[]).sort().map(elementName))].map((name) => `web-components/${name}`);
+  if (format === 'wc' && elements.length > 0) {
+    for (const [name, text] of editorFiles(elements, (path) => files.get(`${path}.ts`)!, install.frameworks ?? [])) files.set(name, text);
+  }
   return files;
 }

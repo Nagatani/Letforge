@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, readSources } from '@letforge/cli/registry';
+import { llmsFiles } from '@letforge/cli/render';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -21,10 +22,21 @@ export const version = ${JSON.stringify(JSON.parse(pkg).version)};`;
   };
 }
 
+/** AI 向けの文書（llms.txt と、部品ごとの Markdown）を置く。 */
+function llms(): Plugin {
+  return {
+    name: 'letforge-llms',
+    apply: 'build',
+    generateBundle() {
+      for (const [fileName, source] of llmsFiles(readSources())) this.emitFile({ type: 'asset', fileName, source });
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages のサブパスでも動くように相対パスで出力する
   base: './',
-  plugins: [react(), catalog()],
+  plugins: [react(), catalog(), llms()],
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],

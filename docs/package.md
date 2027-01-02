@@ -3,7 +3,7 @@
 `letforge` を依存に加えて、`import` して使う方法です。コピーしたファイルを持たないので、更新は、依存の版を上げるだけで済みます。
 
 ```sh
-npm install https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26.0.tgz
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.27.0/letforge-0.27.0.tgz
 ```
 
 > **npm には公開していません。** `npm install letforge` とは書かず、必ず上の URL を指定してください（同じ名前の別のパッケージが入るおそれがあります）。
@@ -75,6 +75,12 @@ export const letforge = startLetforge({ initial: { preset: 'soft' } });
 読み込むと、すべての `tl-*` 要素と `<lf-icon>` が使えます。音を鳴らすなら、こちらも `engine: sounds` を渡します。
 
 `<lf-icon>` の線画以外の描き方は、選ばれたときに読み込みます。それまでの一瞬は線画で表示されます。
+
+エディタの補完と型もあります。
+
+- React・Vue・Svelte の型：`src/` の中の `.d.ts` か入口のファイルに、`import type {} from 'letforge/types/react';`（`vue`、`svelte`）と 1 度だけ書きます。
+- VS Code の HTML：`.vscode/settings.json` に `"html.customData": ["./node_modules/letforge/dist/editor/vscode.json"]` と書きます。
+- JetBrains：設定は要りません。
 
 ## 入口の一覧
 

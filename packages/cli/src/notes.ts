@@ -1,4 +1,5 @@
 /** つまずきやすい状況を見つけて、直し方を案内するための調べもの。ファイルは書き換えない。 */
+import { FRAMEWORKS, type Framework } from './editor.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { COMPONENTS } from '../../kit/src/core/components.ts';
@@ -26,6 +27,12 @@ function distance(a: string, b: string): number {
 export function usesServerComponents(cwd: string): boolean {
   const manifest = read(join(cwd, 'package.json'));
   return ['next', 'waku', '@vitejs/plugin-rsc'].some((name) => manifest.includes(`"${name}":`));
+}
+
+/** アプリが使っているフレームワーク。 */
+export function frameworksOf(cwd: string): Framework[] {
+  const manifest = read(join(cwd, 'package.json'));
+  return FRAMEWORKS.filter((name) => manifest.includes(`"${name}":`));
 }
 
 /** 似た名前があれば「もしかして」を返す。なければ空文字。 */

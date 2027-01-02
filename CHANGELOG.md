@@ -2,6 +2,20 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.27.0（2027-01-03）
+
+### 追加
+
+- [テーマを作る](https://nagatani.github.io/Letforge/#/theme)：ブランドの色を 1 つ選ぶと、読みやすさの基準に届く色の一式を、明暗と高コントラストの両方で作る。角丸・書体・アイコン・効果音も選べる。できたコードを `letforge init --theme <コード>` に渡すと、同じテーマになる（[説明](https://github.com/Nagatani/Letforge/blob/main/packages/cli/README.md#自分のテーマを作る)）
+- `letforge show <部品>`：props・イベント・見本・使い分けを、部品ごとに表示する。`--json` もある
+- `letforge mcp`：AI の道具に、部品の説明と検査を渡す MCP サーバー（[説明](https://github.com/Nagatani/Letforge/blob/main/packages/cli/README.md#ai-に規則を伝える)）
+- 公開ページに [llms.txt](https://nagatani.github.io/Letforge/llms.txt) と、部品ごとの Markdown
+- Web Components 版：React・Vue・Svelte の型と、VS Code・JetBrains の補完データを、入れた部品の分だけ `editor/` に置く（[説明](https://github.com/Nagatani/Letforge/blob/main/packages/cli/README.md#エディタの補完と型)）。パッケージ版では `letforge/types/react` など
+
+### 確かめること
+
+- Web Components 版で `tl-*` の型を自分で宣言している場合は、`letforge update` のあとに、自分の宣言を消してください。同じ要素の型が 2 つになり、型検査で誤りになります
+
 ## 0.26.0（2027-01-03）
 
 ### 追加

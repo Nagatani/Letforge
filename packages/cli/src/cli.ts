@@ -25,10 +25,11 @@ import {
   similar,
   unwired,
   usages,
+  frameworksOf,
   usesServerComponents,
 } from './notes.ts';
 import { applyMigration, dependsOnPackage, eject, packageUrl, planMigration, readPackageProject, replacePackageUrl, writeEjected, type PackageProject } from './package.ts';
-import { merge, plan, type AddRequest } from './plan.ts';
+import { literal, merge, plan, type AddRequest } from './plan.ts';
 import {
   checkDir,
   CONFIG_FILE,
@@ -46,9 +47,14 @@ import {
   type Result,
 } from './project.ts';
 import { describe, readSources } from './registry.ts';
+import { serve, type McpTool } from './mcp.ts';
+import { llmsFiles, renderSpec, specsOf, type View } from './render.ts';
 import { templateComponents, templatesDir, writeTemplates } from './templates.ts';
+import { brandCss, brandSettings, decodeBrand, encodeBrand, type Brand } from './brand.ts';
 import { exportTokens, MODES, themesIn, TOKEN_FORMATS, tokenFiles } from './tokens.ts';
 import { isNewer, VERSION } from './version.ts';
+
+const THEME_PAGE = 'https://nagatani.github.io/Letforge/#/theme';
 
 const HELP = `letforge — UI・アイコン・効果音が連動するデザインシステムの道具
 
@@ -60,8 +66,10 @@ const HELP = `letforge — UI・アイコン・効果音が連動するデザイ
   letforge remove <部品...>        部品を外し、使わなくなったファイルを消す
   letforge status                  導入済みの内容と、編集したファイルを表示する
   letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / templates / rules
+  letforge show <部品...>          部品の props・見本・使い分けを表示する
   letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
   letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
+  letforge mcp                     AI の道具に、部品の説明と検査を渡す（MCP サーバー）
   letforge tokens                  色や寸法を、Figma などで読める JSON（DTCG 形式）にする
   letforge eject <部品...>         パッケージの部品を、自分のファイルとして取り出す
   letforge migrate                 コピーで使っているプロジェクトを、パッケージに切り替える
@@ -71,6 +79,7 @@ init と add
   --format <形式>    ${FORMATS.join(' | ')}（既定は react-modules）
   --dir <フォルダ>   書き出し先（既定は ${DEFAULT_DIR}）
   --preset <名前>    ${PRESET_NAMES.join(' | ')}（既定は minimal）
+  --theme <コード>   公開ページの「テーマを作る」で作ったテーマを使う。none で元のテーマに戻す
   --single-preset    指定プリセットの色と形・アイコンセット・効果音テーマだけを含める
   --storage-key <名前>
                      選んだテーマを、この名前でブラウザに保存する
@@ -91,7 +100,7 @@ add
                      画面のひな形と、それが使う部品をコピーする（React のみ）
   --all              すべての部品をコピーする
 
-update（--force、--dry-run、--cwd、--preset、--single-preset、--storage-key、--use-client も使える）
+update（--force、--dry-run、--cwd、--preset、--theme、--single-preset、--storage-key、--use-client も使える）
   --force            編集済みのファイルも、自分の変更を捨てて上書きする
   --conflict         同じ場所を両方で変えたファイルに、両方の内容を印（<<<<<<<）付きで書き込む
   --summary <ファイル>
@@ -113,6 +122,10 @@ list
   --wc               Web Components 版の props・イベント・スロット・CSS 変数も表示する
   --json             JSON で出力する
 
+show
+  --react | --wc     片方の版だけを表示する。プロジェクトの中では、その形式だけになる
+  --json             JSON で出力する
+
 どのコマンドも、letforge.json より古い CLI では止まる。承知の上で使うには --allow-older
 
 check
@@ -128,7 +141,8 @@ guide
   --write <ファイル> AGENTS.md などに書き込む。印で囲んだ範囲だけを書き換える
 
 tokens
-  --format <形式>    ${TOKEN_FORMATS.join(' | ')}（既定は dtcg）。figma は、Figma が読み込める値だけにする
+  --format <形式>    ${TOKEN_FORMATS.join(' | ')} | css（既定は dtcg）。figma は、Figma が読み込める値だけにする。css は --theme の分だけ
+  --theme <コード>   公開ページで作ったテーマを重ねる
   --preset <名前>    このテーマだけにする
   --mode <明暗>      ${MODES.join(' | ')}。この明暗だけにする
   --write <フォルダ> テーマと明暗ごとのファイルを書き込む。指定しなければ、1 つだけを画面に出す
@@ -138,6 +152,7 @@ const COMMON = {
   format: { type: 'string' },
   dir: { type: 'string' },
   preset: { type: 'string' },
+  theme: { type: 'string' },
   'single-preset': { type: 'boolean', default: false },
   'storage-key': { type: 'string' },
   'use-client': { type: 'boolean', default: false },
@@ -178,6 +193,7 @@ interface CommonValues {
   format?: string;
   dir?: string;
   preset?: string;
+  theme?: string;
   'single-preset'?: boolean;
   'storage-key'?: string;
   'use-client'?: boolean;
@@ -209,10 +225,19 @@ function requireProject(cwd: string, allowOlder = false): Project {
 }
 
 /** 既存の設定を読むか、なければ指定に沿って新しく用意する。 */
+function parseTheme(code: string): Brand {
+  const brand = decodeBrand(code);
+  if (typeof brand === 'string') throw new UsageError(`--theme を読めません。${brand}\nコードは ${THEME_PAGE} で作れます`);
+  return brand;
+}
+
 function openProject(values: CommonValues): { cwd: string; project: Project; isNew: boolean; lost: boolean; presetChanged: boolean } {
   const cwd = openDirectory(values.cwd);
   const format = oneOf<Format>('--format', values.format, FORMATS);
-  const preset = oneOf<PresetName>('--preset', values.preset, PRESET_NAMES);
+  const asked = oneOf<PresetName>('--preset', values.preset, PRESET_NAMES);
+  const brand = values.theme === undefined || values.theme === 'none' ? undefined : parseTheme(values.theme);
+  if (brand && asked && brand.base !== asked) throw new UsageError(`--theme は ${brand.base} を元にしています。--preset ${asked} とは一緒に使えません`);
+  const preset = brand?.base ?? asked;
   const dir = values.dir === undefined ? undefined : checkDir(cwd, values.dir);
   const singlePreset = values['single-preset'] === true;
   const storageKey = values['storage-key'];
@@ -221,6 +246,8 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
   }
   const existing = loadProject(cwd, values['allow-older']);
   const useClient = values['use-client'] || (existing?.useClient ?? usesServerComponents(cwd));
+  // 型は、使っているフレームワークの分だけを置く。ないものを宣言すると、型検査で誤りになる
+  const frameworks = (existing?.format ?? format) === 'wc' ? { frameworks: frameworksOf(cwd) } : {};
   if (!existing) {
     const parent = values.cwd === undefined ? findParentProject(cwd) : undefined;
     if (parent) {
@@ -230,8 +257,10 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
       cwd,
       project: {
         ...createProject(dir ?? DEFAULT_DIR, format ?? 'react-modules', preset ?? 'minimal', singlePreset),
+        ...(brand && { theme: encodeBrand(brand) }),
         ...(storageKey !== undefined && { storageKey }),
         ...(useClient && { useClient }),
+        ...frameworks,
       },
       isNew: true,
       lost: lostConfig(cwd, dir ?? DEFAULT_DIR),
@@ -247,18 +276,23 @@ function openProject(values: CommonValues): { cwd: string; project: Project; isN
   if (dir && dir !== existing.dir) {
     throw new UsageError(`書き出し先は ${existing.dir} に決まっています（${CONFIG_FILE}）`);
   }
+  // 元のテーマを変えたら、前に作ったテーマは使えない
+  const { theme: current, ...rest } = existing;
+  const theme = brand ? encodeBrand(brand) : values.theme === 'none' || (preset && preset !== existing.preset) ? undefined : current;
   return {
     cwd,
     project: {
-      ...existing,
+      ...rest,
       preset: preset ?? existing.preset,
+      ...(theme !== undefined && { theme }),
       singlePreset: singlePreset || existing.singlePreset === true,
       ...(storageKey !== undefined && { storageKey }),
       ...(useClient && { useClient }),
+      ...frameworks,
     },
     isNew: false,
     lost: false,
-    presetChanged: preset !== undefined && preset !== existing.preset,
+    presetChanged: (preset !== undefined && preset !== existing.preset) || theme !== current,
   };
 }
 
@@ -309,16 +343,28 @@ function report({ log, warn }: Output, cwd: string, project: Project, { created,
 
 /** `--single-preset` で固定したときの注意と、使わなくなったファイルを知らせる。 */
 function singlePresetGuide({ log }: Output, project: Project, { unused }: Result, presetChanged: boolean) {
-  if (!project.singlePreset) return;
+  if (!project.singlePreset) {
+    if (presetChanged && project.format !== 'wc') log(`\nLetforgeProvider の initial も ${initialOf(project)} に変えてください。`);
+    return;
+  }
   log(`\n${project.preset} に固定しています（--single-preset）。実行時にほかのプリセットや効果音テーマへ切り替えないでください。音の再生で例外になります。data-theme でほかのテーマを指定しても、見た目は変わりません。`);
   if (presetChanged && project.format !== 'wc') {
-    log(`LetforgeProvider の initial も { preset: '${project.preset}' } に変えてください。`);
+    log(`LetforgeProvider の initial も ${initialOf(project)} に変えてください。`);
   }
   if (unused.length > 0) {
     log(`今の構成では使わないファイルが残っています。自分のコードから読み込んでいなければ削除できます:`);
     for (const name of unused) log(`  ${project.dir}/${name}`);
   }
 }
+
+/** Provider に渡す最初の設定。自分のテーマなら、index.ts が公開している値を使う。 */
+const initialOf = (project: Project) => (project.theme === undefined ? `{ preset: '${project.preset}' }` : 'themeSettings');
+
+const editorGuide = ({ dir, frameworks = [] }: Project) => `${frameworks.length > 0 ? `${frameworks.join('・')} で使う要素の型は、${dir}/editor/ にあります。読み込まなくても効きます。\n` : ''}HTML で属性の候補を出すには、次を書き足してください:
+
+  VS Code（.vscode/settings.json）  "html.customData": ["./${dir}/editor/vscode.json"]
+  JetBrains（package.json）         "web-types": "./${dir}/editor/web-types.json"
+`;
 
 const importPath = (project: Project) => `./${project.dir.replace(/^src\//, '')}`;
 
@@ -330,9 +376,9 @@ function initGuide(project: Project): string {
 
   import '${path}/theme/tokens.css';
   import '${path}/theme/base.css'; // 素の HTML にも既定の文字を付ける（任意）
-  import { LetforgeProvider } from '${path}';
+  import { LetforgeProvider${project.theme === undefined ? '' : ', themeSettings'} } from '${path}';
 
-  <LetforgeProvider initial={{ preset: '${project.preset}' }}${project.storageKey ? ` storageKey="${project.storageKey}"` : ''}>
+  <LetforgeProvider initial={${initialOf(project)}}${project.storageKey ? ` storageKey="${project.storageKey}"` : ''}>
     <App />
   </LetforgeProvider>
 `;
@@ -402,6 +448,10 @@ function init(args: string[], output: Output): number {
   if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
   const packaged = readPackageProject(openDirectory(values.cwd));
   if (packaged) {
+    if (values.theme !== undefined && values.theme !== 'none') {
+      parseTheme(values.theme);
+      throw new UsageError(`${PACKAGE_UPDATE}作ったテーマは、CSS として書き出して読み込みます:\n\n  npx letforge tokens --format css --theme ${values.theme} --write src/theme`);
+    }
     output.log(`${PACKAGE_UPDATE}コピーするファイルはありません。\n${packageGuide(packaged)}`);
     return 0;
   }
@@ -641,7 +691,7 @@ function status(args: string[], { log }: Output): number {
   log(`導入済みの版    ${state}${advice}`);
   log(`形式            ${project.format}`);
   log(`書き出し先      ${project.dir}`);
-  log(`最初のテーマ    ${project.preset}${project.singlePreset ? '（固定）' : ''}`);
+  log(`最初のテーマ    ${project.preset}${project.theme === undefined ? '' : ` を元にした ${project.theme}`}${project.singlePreset ? '（固定）' : ''}`);
   if (project.storageKey) log(`設定の保存      ${project.storageKey}`);
   log(`部品（${names.length}）      ${names.sort().join(', ') || 'なし'}`);
   log(`効果音          ${project.sound ? 'あり' : 'なし'}${project.sound && silent.length > 0 ? `（付いていない部品: ${silent.join(', ')}）` : ''}`);
@@ -830,6 +880,7 @@ function add(args: string[], output: Output): number {
           output.log(
             `TypeScript で型を使う場合は次のように読み込めます:\n\n  import type { ${wcInfo.className} } from '${importPath(next)}/web-components/${wcInfo.tag}';\n`,
           );
+          output.log(editorGuide(next));
         }
       } else {
         const names = components.slice(0, 3).map((name) => (name === 'toast' ? 'ToastProvider, useToast' : pascal(name)));
@@ -888,6 +939,78 @@ function list(args: string[], { log }: Output): number {
     }
     log('');
   }
+  return 0;
+}
+
+function namesOf(inputs: readonly string[]): ComponentName[] {
+  return inputs.map((input) => {
+    const name = componentName(input);
+    if (!name) throw new UsageError(`部品が見つかりません: ${input}${similar([input], COMPONENT_NAMES)}\n一覧: letforge list components`);
+    return name;
+  });
+}
+
+function show(args: string[], { log }: Output): number {
+  const { values, positionals } = parse(args, { json: { type: 'boolean', default: false }, react: { type: 'boolean', default: false }, wc: { type: 'boolean', default: false }, cwd: { type: 'string' } });
+  if (positionals.length === 0) throw new UsageError('部品の名前を指定してください。例: letforge show button\n一覧: letforge list components');
+  const specs = specsOf(readSources(), namesOf(positionals));
+  if (values.json) {
+    log(JSON.stringify(specs.length === 1 ? specs[0] : specs, null, 2));
+    return 0;
+  }
+  const view = values.react === values.wc ? (values.react ? 'both' : viewOf(openDirectory(values.cwd))) : values.wc ? 'wc' : 'react';
+  log(specs.map((spec) => renderSpec(spec, view)).join('\n---\n\n'));
+  return 0;
+}
+
+/** プロジェクトで使っている形式。分からなければ両方。 */
+function viewOf(cwd: string): View {
+  const packaged = readPackageProject(cwd);
+  if (packaged) return packaged.elements ? 'wc' : 'react';
+  const project = readProject(cwd);
+  return project ? (project.format === 'wc' ? 'wc' : 'react') : 'both';
+}
+
+/** MCP の道具。どれも、同じ名前のコマンドと同じ結果を返す。 */
+export function mcpTools(cwd: string): McpTool[] {
+  const capture = (command: (args: string[], output: Output) => number, args: string[]) => {
+    const lines: string[] = [];
+    const push = (text: string) => void lines.push(text);
+    command([...args, '--cwd', cwd], { log: push, warn: push });
+    return lines.join('\n');
+  };
+  const strings = (value: unknown, name: string): string[] => {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || !value.every((item) => typeof item === 'string' && !item.startsWith('-'))) throw new UsageError(`${name} は、文字の配列で渡してください`);
+    return value as string[];
+  };
+  const list = (description: string) => ({ type: 'array', items: { type: 'string' }, description });
+  return [
+    { name: 'list_components', description: '部品の名前と、使う場面の一覧。', inputSchema: { type: 'object', properties: {} }, run: () => specsOf(readSources(), COMPONENT_NAMES).map(({ name, label, use, summary }) => `- ${name}（${label}）：${use ?? summary}`).join('\n') },
+    {
+      name: 'show_component',
+      description: '部品の props・イベント・見本・使い分け。使う部品だけを指定する。',
+      inputSchema: { type: 'object', properties: { names: { ...list('部品の名前。例: ["button", "text-input"]'), minItems: 1 } }, required: ['names'] },
+      run: ({ names }) => capture(show, strings(names, 'names')),
+    },
+    {
+      name: 'guide',
+      description: '画面を作るときの規則、言葉の使い方、トークン、部品の選び方。',
+      inputSchema: { type: 'object', properties: {} },
+      run: () => (readPackageProject(cwd) || readProject(cwd) ? capture(guide, []) : llmsFiles(readSources()).get('llms/guide.md')!),
+    },
+    {
+      name: 'check',
+      description: 'プロジェクトの画面が、デザインの規則に沿っているか調べる。ファイルは変えない。',
+      inputSchema: { type: 'object', properties: { paths: list('調べるファイルかフォルダ。省くと全体') } },
+      run: ({ paths }) => capture(runCheck, strings(paths, 'paths')),
+    },
+  ];
+}
+
+function mcp(args: string[]): number {
+  const { values } = parse(args, { cwd: { type: 'string' } });
+  serve(mcpTools(openDirectory(values.cwd)));
   return 0;
 }
 
@@ -998,17 +1121,33 @@ function guide(args: string[], output: Output): number {
 }
 
 function runTokens(args: string[], output: Output): number {
-  const { values, positionals } = parse(args, { format: { type: 'string' }, preset: { type: 'string' }, mode: { type: 'string' }, write: { type: 'string' }, cwd: { type: 'string' } });
+  const { values, positionals } = parse(args, { format: { type: 'string' }, preset: { type: 'string' }, theme: { type: 'string' }, mode: { type: 'string' }, write: { type: 'string' }, cwd: { type: 'string' } });
   if (positionals.length > 0) throw new UsageError(`書き込み先は --write で指定してください。例: letforge tokens --write ${positionals[0]}`);
   const cwd = openDirectory(values.cwd);
-  const format = oneOf('--format', values.format, TOKEN_FORMATS) ?? 'dtcg';
+  const format = oneOf('--format', values.format, [...TOKEN_FORMATS, 'css']) ?? 'dtcg';
   const mode = oneOf('--mode', values.mode, MODES);
   const packaged = readPackageProject(cwd);
   // プロジェクトの中では、置いてあるファイルを使う。自分で変えた色も含まれる
   const project = packaged ? null : loadProject(cwd, true);
   const installed = project && join(cwd, project.dir, 'theme/tokens.css');
-  const css = installed && existsSync(installed) ? readFileSync(installed, 'utf8') : readSources().get('trellislet/src/theme/tokens.css')!;
-  const preset = packaged?.preset ?? project?.preset ?? 'minimal';
+  const original = installed && existsSync(installed) ? readFileSync(installed, 'utf8') : readSources().get('trellislet/src/theme/tokens.css')!;
+  const brand = values.theme === undefined ? undefined : parseTheme(values.theme);
+  const overlay = brand && brandCss(original, brand, { single: project?.singlePreset === true });
+  const css = overlay ? `${original}\n${overlay}` : original;
+  const preset = brand?.base ?? packaged?.preset ?? project?.preset ?? 'minimal';
+
+  if (format === 'css') {
+    if (!brand) throw new UsageError(`--format css には --theme <コード> が要ります。コードは ${THEME_PAGE} で作れます`);
+    if (values.write === undefined) {
+      output.log(overlay!);
+      return 0;
+    }
+    const dir = checkDir(cwd, values.write);
+    mkdirSync(join(cwd, dir), { recursive: true });
+    writeFileSync(join(cwd, dir, 'brand.css'), overlay!);
+    output.log(`${dir}/brand.css に書き込みました。Letforge の CSS のあとに読み込み、最初の設定を ${literal(brandSettings(brand))} にしてください。`);
+    return 0;
+  }
   const themes = themesIn(css, preset);
   const theme = oneOf('--preset', values.preset, themes);
 
@@ -1017,7 +1156,7 @@ function runTokens(args: string[], output: Output): number {
     return 0;
   }
   const dir = checkDir(cwd, values.write);
-  const files = tokenFiles(css, theme ? [theme] : themes, mode ? [mode] : MODES, format);
+  const files = tokenFiles(css, theme ? [theme] : brand ? [brand.base] : themes, mode ? [mode] : MODES, format);
   mkdirSync(join(cwd, dir), { recursive: true });
   for (const [name, text] of files) writeFileSync(join(cwd, dir, name), text);
   output.log(`${dir} に ${files.size} ファイルを書き込みました。原本は tokens.css です。色を変えたら、もう一度実行してください。`);
@@ -1027,7 +1166,7 @@ function runTokens(args: string[], output: Output): number {
 /** CLI の本体。終了コードを返す。 */
 export function run(argv: string[], output: Output, render: Render = renderRelease): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update: (rest, out) => update(rest, out, render), automate, remove, status, list, check: runCheck, guide, tokens: runTokens, eject: runEject, migrate };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update: (rest, out) => update(rest, out, render), automate, remove, status, list, show, check: runCheck, guide, mcp, tokens: runTokens, eject: runEject, migrate };
   try {
     if (command === '--version' || command === '-v' || command === 'version') {
       output.log(VERSION);

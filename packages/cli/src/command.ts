@@ -22,12 +22,14 @@ export interface AddOptions {
   inspector?: boolean;
   /** コピーする画面のひな形の名前。 */
   templates?: readonly string[];
+  /** 自分で作ったテーマのコード。 */
+  theme?: string | undefined;
 }
 
 /** `add` コマンドを組み立てる。`runner` は `npx <URL>` など、CLI を呼び出す部分。 */
 export function buildAddCommand(
   runner: string,
-  { components, format, sound, icons, extraIcons = [], animations = [], motion = false, inspector = false, templates = [] }: AddOptions,
+  { components, format, sound, icons, extraIcons = [], animations = [], motion = false, inspector = false, templates = [], theme }: AddOptions,
 ): string {
   return [
     runner,
@@ -41,6 +43,7 @@ export function buildAddCommand(
     motion && '--with-motion',
     inspector && '--with-inspector',
     templates.length > 0 && `--templates ${templates.join(',')}`,
+    theme && `--theme ${theme}`,
   ]
     .filter(Boolean)
     .join(' ');
