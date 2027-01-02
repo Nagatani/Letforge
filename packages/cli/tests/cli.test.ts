@@ -284,9 +284,9 @@ describe('ひな形', () => {
     const app = createApp();
     letforge(app, 'add', '--templates', 'login');
     const screen = join(app, 'src/screens/LoginScreen.tsx');
-    const css = join(app, 'src/screens/screens.css');
+    const shared = join(app, 'src/screens/useLoad.ts');
     writeFileSync(screen, '// 自分の画面\n');
-    writeFileSync(css, '/* 自分の配置 */\n');
+    writeFileSync(shared, '// 自分の処理\n');
     // ほかの部品を足しても、画面には触れない
     expect(letforge(app, 'add', 'badge').code).toBe(0);
     expect(letforge(app, 'add', '--templates', 'list').code).toBe(0);
@@ -295,7 +295,7 @@ describe('ひな形', () => {
     expect(again.output).toContain('既にあるため残しました: src/screens/LoginScreen.tsx');
     expect(letforge(app, 'add', '--templates', 'login', '--force').code).toBe(0);
     expect(readFileSync(screen, 'utf8')).toContain('LoginScreen');
-    expect(readFileSync(css, 'utf8')).toBe('/* 自分の配置 */\n');
+    expect(readFileSync(shared, 'utf8')).toBe('// 自分の処理\n');
   });
 
   it('--dry-run、Web Components、名前の誤り', () => {
@@ -318,7 +318,7 @@ describe('list', () => {
 
   it('部品・アイコン・効果音を表示する', () => {
     const { output } = list();
-    for (const text of ['部品（60）', 'アイコン（298）', '効果音（86）', 'アニメーション（22）', '動きのプリセット（45）', 'data-table', 'check-circle', 'toggleOn']) {
+    for (const text of ['部品（66）', 'アイコン（298）', '効果音（86）', 'アニメーション（22）', '動きのプリセット（45）', 'data-table', 'check-circle', 'toggleOn']) {
       expect(output).toContain(text);
     }
     expect(JSON.parse(list('sounds', '--json').output)).toHaveLength(86);

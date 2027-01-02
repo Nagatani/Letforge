@@ -118,7 +118,7 @@ describe('check', () => {
     const app = createApp();
     letforge(app, 'add', '--templates', 'login,list,detail,form,settings,dashboard');
     const { code, output } = letforge(app, 'check', '--strict');
-    expect(output).toContain('問題は見つかりませんでした（8 ファイル）');
+    expect(output).toContain('問題は見つかりませんでした（7 ファイル）');
     expect(code).toBe(0);
   });
 
@@ -137,6 +137,14 @@ describe('guide', () => {
     const { code, output } = letforge(app, 'guide');
     expect(code).toBe(0);
     for (const text of ['`src/letforge`', '`soft`', '| `<tl-input>` |', '- `<tl-modal>`：', 'letforge.tgz check']) expect(output).toContain(text);
+  });
+
+  it('--checklist は、どこでも、人が確かめる項目を出力する', () => {
+    const { code, output } = letforge(createApp(), 'guide', '--checklist');
+    expect(code).toBe(0);
+    expect(output).toContain('準拠は保証しません');
+    expect(output.match(/^- \[ \] .*WCAG22/gm)!.length).toBeGreaterThan(50);
+    expect(letforge(createApp(), 'guide', '--checklist', '--write', 'a.md').code).toBe(2);
   });
 
   it('--write は、印の外の文章を残して書き換える', () => {

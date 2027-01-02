@@ -136,6 +136,8 @@ function entries(literal: string): Array<[string, string]> {
 /** イベントの `detail` の型。プロパティの値ならその型、そうでなければ項目の名前から決める。 */
 const DETAIL_TYPES: Readonly<Record<string, string>> = {
   value: 'string',
+  start: 'string',
+  end: 'string',
   page: 'number',
   id: 'string',
   index: 'number',

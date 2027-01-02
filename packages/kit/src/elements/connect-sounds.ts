@@ -37,6 +37,8 @@ const CHANGE: Record<string, SoundEvent | ((detail: any) => SoundEvent)> = {
   'tl-tag-input': 'choice.change',
   'tl-calendar': 'choice.change',
   'tl-date-picker': 'choice.change',
+  'tl-date-range-picker': 'choice.change',
+  'tl-time-input': 'choice.change',
   'tl-tree-view': 'choice.change',
 };
 
