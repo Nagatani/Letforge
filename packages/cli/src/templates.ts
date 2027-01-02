@@ -40,14 +40,14 @@ export interface TemplateResult {
 }
 
 /** ひな形を書き出す。共通のファイルは、手を入れてあるかもしれないので、`force` でも上書きしない。 */
-export function writeTemplates(cwd: string, dir: string, names: readonly string[], sources: Sources, { force = false, dryRun = false, useClient = false } = {}): TemplateResult {
+export function writeTemplates(cwd: string, dir: string, names: readonly string[], sources: Sources, { force = false, dryRun = false, useClient = false, library = `../${basename(dir)}` } = {}): TemplateResult {
   const result: TemplateResult = { created: [], updated: [], kept: [] };
   if (names.length === 0) return result;
   const target = templatesDir(dir);
   const screens = TEMPLATES.filter(({ name }) => names.includes(name)).map(({ file }) => `${file}.tsx`);
   for (const name of [...screens, 'useLoad.ts', 'screens.css']) {
     const path = join(cwd, target, name);
-    const code = (!useClient || name.endsWith('.css') ? '' : "'use client';\n\n") + sourceOf(sources, name).replace("from '../components'", `from '../${basename(dir)}'`);
+    const code = (!useClient || name.endsWith('.css') ? '' : "'use client';\n\n") + sourceOf(sources, name).replace("from '../components'", `from '${library}'`);
     if (existsSync(path)) {
       if (!screens.includes(name) || readFileSync(path, 'utf8').replaceAll('\r\n', '\n') === code) continue;
       if (!force) {

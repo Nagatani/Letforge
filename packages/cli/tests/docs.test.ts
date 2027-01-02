@@ -9,6 +9,10 @@ const DOCS = [
   'README.md',
   'docs/README.md',
   'docs/cli.md',
+  'docs/package.md',
+  'packages/cli/NPM.md',
+  'CONTRIBUTING.md',
+  'CHANGELOG.md',
   'packages/cli/README.md',
   ...['glyphlet', 'trellislet', 'plucklet'].flatMap((name) => [`packages/${name}/README.md`, `packages/${name}/docs/usage.md`]),
 ];
@@ -52,12 +56,12 @@ describe.each(DOCS)('%s', (name) => {
     const commands = blocks
       .flatMap((block) => block.split('\n'))
       .map((line) => line.split(' #')[0]!.trim())
-      .flatMap((line) => line.match(/^(?:letforge|npx \S*letforge\S*\.tgz) (.+)$/)?.[1] ?? [])
+      .flatMap((line) => line.match(/^(?:(?:npx )?letforge|npx \S*letforge\S*\.tgz) (.+)$/)?.[1] ?? [])
       // 誤りの例として載せているもの
       .filter((command) => command !== 'add button --icons trash, bell');
     for (const command of commands) {
       const [verb, ...args] = command.split(/\s+/);
-      expect(['init', 'add', 'update', 'remove', 'status', 'list', 'check', 'guide', '--version'], command).toContain(verb);
+      expect(['init', 'add', 'update', 'remove', 'status', 'list', 'check', 'guide', 'eject', 'migrate', '--version'], command).toContain(verb);
       if (verb === 'add') expect(() => parseAdd(args), command).not.toThrow();
       if (verb === 'list') expect(run([verb, ...args], { log() {}, warn() {} }), command).toBe(0);
     }

@@ -60,7 +60,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-function readCheck(value: unknown, broken: (reason: string) => UsageError): CheckConfig {
+export function readCheck(value: unknown, broken: (reason: string) => UsageError): CheckConfig {
   if (!isObject(value)) throw broken('check がオブジェクトではありません');
   const { ignore, off, modes } = value;
   if (ignore !== undefined && !isStrings(ignore)) throw broken('check.ignore は、パスの配列で書いてください');

@@ -27,10 +27,12 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 どのライブラリをどう入れるか迷ったら、[ドキュメント](docs/README.md)から選べます。
 
+> npm パッケージとして `import` する使い方を[準備しています](docs/package.md)（まだ公開していません）。更新が `npm update` で済むようになります。
+
 必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.20.0.tgz add button modal toast --with-sound --with-icons
+npx https://nagatani.github.io/Letforge/letforge-0.21.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
@@ -92,7 +94,7 @@ pnpm dev
 ```
 packages/plucklet  packages/glyphlet  packages/trellislet   元のリポジトリ（git submodule）
 packages/kit       3 つを連動させるレイヤー
-packages/cli       別プロジェクトへコピーする CLI
+packages/cli       別プロジェクトへコピーする CLI と、npm パッケージの組み立て
 apps/hub           統合ハブ
 ```
 

@@ -5,7 +5,7 @@ import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
-import { checkProject, formatFindings, guideFor, LEVELS, writeGuide } from './check.ts';
+import { checkProject, formatFindings, guideFor, LEVELS, writeGuide, type CheckTarget } from './check.ts';
 import { COMPONENT_NAMES, componentName, elementName, FORMATS, pascal, type Format } from './names.ts';
 import {
   brokenIndex,
@@ -19,6 +19,7 @@ import {
   usages,
   usesServerComponents,
 } from './notes.ts';
+import { applyMigration, dependsOnPackage, eject, planMigration, readPackageProject, writeEjected, type PackageProject } from './package.ts';
 import { merge, plan, type AddRequest } from './plan.ts';
 import {
   checkDir,
@@ -39,7 +40,7 @@ import { describe, readSources } from './registry.ts';
 import { templateComponents, templatesDir, writeTemplates } from './templates.ts';
 import { isNewer, VERSION } from './version.ts';
 
-const HELP = `letforge — UI・アイコン・効果音を、必要な分だけプロジェクトへコピーする
+const HELP = `letforge — UI・アイコン・効果音が連動するデザインシステムの道具
 
 使い方
   letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
@@ -50,6 +51,8 @@ const HELP = `letforge — UI・アイコン・効果音を、必要な分だけ
   letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / templates / rules
   letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
   letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
+  letforge eject <部品...>         npm パッケージの部品を、自分のファイルとして取り出す
+  letforge migrate                 コピーで使っているプロジェクトを、npm パッケージに切り替える
   letforge --version               CLI の版を表示する
 
 init と add
@@ -84,6 +87,9 @@ remove（--dry-run、--cwd も使える）
                      アイコンやアニメーションを外す
   --sound --motion --inspector
                      効果音・動きのプリセット・校正パネルを外す
+
+eject と migrate（--dry-run、--cwd も使える）
+  --force            eject では、既にあるファイルを上書きする。migrate では、引き継げない変更を捨てる
 
 list
   --wc               Web Components 版の props・イベント・スロット・CSS 変数も表示する
@@ -161,7 +167,12 @@ function loadProject(cwd: string, allowOlder = false): Project | null {
   return project;
 }
 
+const PACKAGE_UPDATE = 'このプロジェクトは letforge パッケージを使っています。';
+
 function requireProject(cwd: string, allowOlder = false): Project {
+  if (readPackageProject(cwd)) {
+    throw new UsageError(`${PACKAGE_UPDATE}コピーしたファイルはないので、このコマンドは要りません。\n更新は npm update letforge、いまの版は npm ls letforge で行えます`);
+  }
   const project = loadProject(cwd, allowOlder);
   if (!project) throw new UsageError(`${CONFIG_FILE} がありません: ${cwd}\n先に letforge init か add を実行してください`);
   return project;
@@ -294,11 +305,11 @@ const inspectorGuide = (project: Project) => `
   }
 `;
 
-const templateGuide = (project: Project, file: string) => `
+const templateGuide = (library: string, dir: string, file: string) => `
 ひな形は、通知を出せるように ToastProvider の中で使います:
 
-  import { ToastProvider } from '${importPath(project)}';
-  import { ${file} } from './${templatesDir(project.dir).replace(/^src\//, '')}/${file}';
+  import { ToastProvider } from '${library}';
+  import { ${file} } from './${templatesDir(dir).replace(/^src\//, '')}/${file}';
 
   <ToastProvider>
     <${file} />
@@ -324,9 +335,35 @@ function guideNote({ log }: Output, cwd: string) {
   if (file) log(`指示書も新しくしてください: letforge guide --write ${file}`);
 }
 
+const packageGuide = ({ elements, preset }: PackageProject) =>
+  elements
+    ? `
+アプリの入口で読み込んでください:
+
+  import 'letforge/tokens.css';
+  import { startLetforge } from 'letforge/elements';
+
+  startLetforge({ initial: { preset: '${preset}' } });
+`
+    : `
+アプリの入口（main.tsx など）で読み込み、全体を囲んでください:
+
+  import 'letforge/styles.css';
+  import { LetforgeProvider } from 'letforge/react';
+
+  <LetforgeProvider initial={{ preset: '${preset}' }}>
+    <App />
+  </LetforgeProvider>
+`;
+
 function init(args: string[], output: Output): number {
   const { values, positionals } = parse(args, COMMON);
   if (positionals.length > 0) throw new UsageError(`init に部品は指定できません。add を使ってください: ${positionals.join(' ')}`);
+  const packaged = readPackageProject(openDirectory(values.cwd));
+  if (packaged) {
+    output.log(`${PACKAGE_UPDATE}コピーするファイルはありません。\n${packageGuide(packaged)}`);
+    return 0;
+  }
   const { cwd, project, isNew, lost, presetChanged } = openProject(values);
   const files = plan(readSources(), project);
   const result = writeFiles(cwd, project, files, { force: values.force, dryRun: values['dry-run'] });
@@ -494,8 +531,98 @@ export function parseAdd(args: string[]) {
   return { values, request, templates };
 }
 
+/** パッケージで使うプロジェクトへの `add`。部品はすべて入っているので、置くのは画面のひな形だけ。 */
+function addToPackage(cwd: string, { elements }: PackageProject, { values, request, templates }: ReturnType<typeof parseAdd>, output: Output): number {
+  const names = values.all ? COMPONENT_NAMES : request.components;
+  if (templates.length === 0 || names.length + request.extraIcons.length + request.animations.length > 0) {
+    const example = names[0] ? pascal(names[0]) : 'Button';
+    throw new UsageError(
+      elements
+        ? `${PACKAGE_UPDATE}部品もアイコンも、追加しなくてもすべて使えます`
+        : `${PACKAGE_UPDATE}追加しなくても、すべての部品を読み込めます。\n\n  import { ${example === 'Toast' ? 'ToastProvider, useToast' : example} } from 'letforge/react';\n  import { TrashIcon } from 'letforge/icons';\n\n中身を書き換えたい部品だけ、letforge eject ${names[0] ?? 'button'} で取り出してください`,
+    );
+  }
+  if (elements) throw new UsageError('画面のひな形は React 版だけにあります');
+  const dryRun = values['dry-run'];
+  const placed = writeTemplates(cwd, DEFAULT_DIR, templates, readSources(), { force: values.force, dryRun, useClient: values['use-client'] || usesServerComponents(cwd), library: 'letforge/react' });
+  for (const path of placed.created) output.log(`  ひな形 ${path}`);
+  for (const path of placed.updated) output.log(`  ひな形を上書き ${path}`);
+  for (const path of placed.kept) output.warn(`既にあるため残しました: ${path}（上書きするには --force）`);
+  if (dryRun) output.log('--dry-run のため書き込んでいません');
+  else output.log(templateGuide('letforge/react', DEFAULT_DIR, TEMPLATES.find(({ name }) => templates.includes(name))!.file));
+  return placed.kept.length > 0 ? 1 : 0;
+}
+
+/** パッケージの部品を、自分のファイルとして取り出す。 */
+function runEject(args: string[], output: Output): number {
+  const { values, positionals } = parse(args, { force: COMMON.force, 'dry-run': COMMON['dry-run'], cwd: COMMON.cwd });
+  const unknown = positionals.filter((name) => !componentName(name));
+  if (unknown.length > 0) throw new UsageError(`部品が見つかりません: ${unknown.join(', ')}${similar(unknown, COMPONENT_NAMES)}\n使える名前: ${COMPONENT_NAMES.join(', ')}`);
+  if (positionals.length === 0) throw new UsageError('取り出す部品を指定してください。例: letforge eject card');
+  const cwd = openDirectory(values.cwd);
+  const project = readPackageProject(cwd);
+  if (!project) {
+    throw new UsageError('eject は、letforge を npm パッケージとして使うプロジェクト（package.json の dependencies にあるもの）のためのコマンドです。\nコピーで使うなら letforge add を実行してください');
+  }
+  if (project.elements) throw new UsageError('eject は React 版だけで使えます。Web Components 版の見た目は、CSS 変数で変えてください（一覧: letforge list components --wc）');
+  const sources = readSources();
+  const dryRun = values['dry-run'];
+  const names = [...new Set(positionals.map((name) => componentName(name)!))];
+  const parts = names.map((name) => eject(sources, name, usesServerComponents(cwd)));
+  const result = writeEjected(cwd, new Map(parts.flatMap(({ files }) => [...files])), { force: values.force, dryRun });
+  for (const path of result.created) output.log(`  追加 ${path}`);
+  for (const path of result.updated) output.log(`  上書き ${path}`);
+  for (const path of result.kept) output.warn(`既にあるため残しました: ${path}（上書きするには --force）`);
+  if (dryRun) output.log('--dry-run のため書き込んでいません');
+  else {
+    output.log('\n使う場所の読み込み先を、取り出したファイルに変えてください:\n');
+    for (const { entry, values: exported } of parts) output.log(`  import { ${exported.join(', ')} } from './${DEFAULT_DIR.replace(/^src\//, '')}/${entry}';`);
+    output.log('\n取り出した部品は自分のファイルです。letforge を更新しても変わりません。ほかの部品の中で使われている分は、パッケージのままです。');
+  }
+  return result.kept.length > 0 ? 1 : 0;
+}
+
+/** コピーで使っているプロジェクトを、パッケージに切り替える。 */
+function migrate(args: string[], output: Output): number {
+  const { values, positionals } = parse(args, { force: COMMON.force, 'dry-run': COMMON['dry-run'], cwd: COMMON.cwd });
+  if (positionals.length > 0) throw new UsageError(`migrate に部品は指定できません: ${positionals.join(' ')}`);
+  const cwd = openDirectory(values.cwd);
+  if (readPackageProject(cwd)) {
+    output.log('すでに letforge パッケージを使っています。');
+    return 0;
+  }
+  const project = requireProject(cwd);
+  if (!dependsOnPackage(cwd)) throw new UsageError('先に npm install letforge を実行してください');
+  if (project.version !== VERSION) {
+    throw new UsageError(`コピーしたファイルは ${project.version ?? '0.18.0 以前'}、この CLI は ${VERSION} です。\n先に letforge update で版をそろえ、動くことを確かめてください`);
+  }
+  const plan = planMigration(cwd, project);
+  const { dir } = project;
+  if (plan.blocked.length > 0 && !values.force) {
+    output.warn('次のファイルの変更は、パッケージに引き継げません。何も書き換えていません。');
+    for (const path of plan.blocked) output.warn(`  ${dir}/${path}`);
+    output.warn('\nトークンの上書きなら、自分の CSS に移してください。変更を捨てて進めるなら --force を付けます。');
+    return 1;
+  }
+  if (!values['dry-run']) applyMigration(cwd, project, plan);
+  output.log(`${dir} のコピー（${plan.remove.length} ファイル）を、パッケージを読み込む ${plan.files.size} ファイルに置き換え${values['dry-run'] ? 'ます（--dry-run のため書き込んでいません）' : 'ました'}`);
+  for (const name of plan.ejected) output.log(`  編集した部品を残しました: ${dir}/${pascal(name)}.tsx（自分のファイルになり、更新では変わりません）`);
+  if (plan.broken.length > 0) {
+    output.warn('\n次の読み込みは直してください。部品・型・アイコンは、書き出し先の入口か letforge/… から読み込めます:');
+    for (const { path, specifier } of plan.broken) output.warn(`  ${path}（${specifier}）`);
+  }
+  output.log('\n型検査とビルドを実行し、画面を見てください。次の点が変わります:');
+  if (project.format === 'react-modules') output.log('- 部品の CSS が @layer に入ります。レイヤーの外に書いた CSS は、すべて部品に勝ちます');
+  if (project.format !== 'wc' && project.sound) output.log('- 音に対応した部品は、すべて鳴ります。鳴らさない部品には sound={false} を付けます');
+  if (project.singlePreset) output.log('- テーマを 1 つに絞る指定（--single-preset）はなくなり、すべてのテーマが入ります');
+  return plan.broken.length > 0 ? 1 : 0;
+}
+
 function add(args: string[], output: Output): number {
-  const { values, request, templates } = parseAdd(args);
+  const parsed = parseAdd(args);
+  const { values, request, templates } = parsed;
+  const packaged = readPackageProject(openDirectory(values.cwd));
+  if (packaged) return addToPackage(openDirectory(values.cwd), packaged, parsed, output);
   const { cwd, project, isNew, lost, presetChanged } = openProject(values);
   const sources = readSources();
   if (templates.length > 0 && project.format === 'wc') {
@@ -529,7 +656,7 @@ function add(args: string[], output: Output): number {
   if (!dryRun) {
     if (isNew) output.log(initGuide(next));
     if (request.inspector) output.log(inspectorGuide(next));
-    if (screens.length > 0) output.log(templateGuide(next, screens[0]!.file));
+    if (screens.length > 0) output.log(templateGuide(importPath(next), next.dir, screens[0]!.file));
     else if (components.length > 0) {
       if (next.format === 'wc') {
         const first = components[0]!;
@@ -616,6 +743,18 @@ function warnOlder({ warn }: Output, project: Project | null) {
   }
 }
 
+/** パッケージで使うときも、コピーで使うときと同じ検査と指示書を使えるようにする。 */
+function asTarget({ elements, preset, check }: PackageProject): CheckTarget {
+  return {
+    dir: DEFAULT_DIR,
+    format: elements ? 'wc' : 'react-layer',
+    preset,
+    packaged: true,
+    components: Object.fromEntries(COMPONENT_NAMES.map((name) => [name, { wired: true }])),
+    ...(check && { check }),
+  };
+}
+
 function runCheck(args: string[], output: Output): number {
   const { log } = output;
   const { values, positionals } = parse(args, {
@@ -624,9 +763,10 @@ function runCheck(args: string[], output: Output): number {
     cwd: { type: 'string' },
   });
   const cwd = openDirectory(values.cwd);
-  const project = readProject(cwd);
+  const packaged = readPackageProject(cwd);
+  const project = packaged ? null : readProject(cwd);
   warnOlder(output, project);
-  const result = checkProject(cwd, project, readSources().get('trellislet/src/theme/tokens.css')!, positionals);
+  const result = checkProject(cwd, packaged ? asTarget(packaged) : project, readSources().get('trellislet/src/theme/tokens.css')!, positionals);
   log(values.json ? JSON.stringify(result, null, 2) : formatFindings(result));
   // 何も調べていないのに、合格に見えないようにする
   if (result.checked === 0) return 2;
@@ -638,9 +778,10 @@ function guide(args: string[], output: Output): number {
   const { values, positionals } = parse(args, { write: { type: 'string' }, cwd: { type: 'string' } });
   if (positionals.length > 0) throw new UsageError(`書き込み先は --write で指定してください。例: letforge guide --write ${positionals[0]}`);
   const cwd = openDirectory(values.cwd);
-  const project = requireProject(cwd, true);
+  const packaged = readPackageProject(cwd);
+  const project = packaged ? null : requireProject(cwd, true);
   warnOlder(output, project);
-  const text = guideFor(project, `npx ${LATEST}`);
+  const text = packaged ? guideFor(asTarget(packaged), 'npx letforge') : guideFor(project!, `npx ${LATEST}`);
   if (values.write === undefined) {
     log(text);
     return 0;
@@ -653,7 +794,7 @@ function guide(args: string[], output: Output): number {
 /** CLI の本体。終了コードを返す。 */
 export function run(argv: string[], output: Output): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update, remove, status, list, check: runCheck, guide };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
   try {
     if (command === '--version' || command === '-v' || command === 'version') {
       output.log(VERSION);

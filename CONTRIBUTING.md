@@ -93,6 +93,32 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 2. `npm run calibrate` で音量を揃え、`npm run audit:audio` で確かめる
 3. 部品の操作で鳴らすなら `packages/kit/src/core/events.ts` の対応表と `components.ts` に加える
 
+## npm に公開する
+
+公開するのは、ハブと同じ場所に置いている tarball（`node packages/cli/scripts/pack.ts` が作るもの）です。一度公開した版は、原則として取り消せず、同じ番号で出し直すこともできません。先に `tar -tzf <ファイル>` などで中身を確かめてください。
+
+### はじめて公開するとき（1 回だけ）
+
+npm のアカウントが必要です。CI からの自動公開は、パッケージがすでにあることを前提とするので、最初だけ手で公開します。
+
+1. 版を `1.0.0` にする。`0.x` のままだと、利用者の `npm update` で次のマイナー版に上がらない。
+2. `docs/package.md`、`docs/README.md`、`README.md`、`CHANGELOG.md` から「まだ公開していません」「準備中」の記述を外し、マージする。
+3. `npm login` のあと、CI と同じ中身を作って公開する。
+
+   ```sh
+   node packages/cli/scripts/pack.ts /tmp/letforge
+   npm publish /tmp/letforge/letforge-1.0.0.tgz --access public
+   ```
+
+4. npmjs.com のパッケージの設定で、Trusted Publisher に GitHub Actions を加える（リポジトリ `Nagatani/Letforge`、ワークフロー `ci.yml`、環境 `npm`）。パスワードやトークンを GitHub に置かずに済む。npm の文書によると、設定は 2 日以内に公開が成功しないと無効になるので、次の版を出す直前に行う。
+5. GitHub のリポジトリに、変数 `NPM_PUBLISH` を `true` で作る（Settings → Secrets and variables → Actions → Variables）。
+
+### 2 回目から
+
+版を上げて `main` にマージすると、CI が検査のあとに公開します。同じ版がすでにあれば何もしません。自動公開を止めるには、`NPM_PUBLISH` を消します。
+
+版の上げ方は[更新の約束](docs/package.md#更新の約束)に従い、`CHANGELOG.md` に変更点を書きます。`packages/cli/tests/api.txt` から名前が減る変更は、メジャー版でだけ行います。
+
 ## 約束
 
 - `packages/kit` と `packages/cli` に、実行時の外部依存を加えない。

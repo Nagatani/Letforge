@@ -1,6 +1,6 @@
 import type { Controller } from '../core/controller';
 import { fitIcon, type IconVariant } from '../core/presets';
-import { drawIcon } from './draw-icon';
+import { drawIcon, watchIcons } from './draw-icon';
 
 const styles = (variant: IconVariant) => `
 :host { display: inline-flex; flex: none; width: ${fitIcon(variant, '1.15em')}; height: ${fitIcon(variant, '1.15em')}; vertical-align: -0.2em; }
@@ -25,7 +25,11 @@ export function defineIcon(controller: Controller): void {
     #unsubscribe: (() => void) | undefined;
 
     connectedCallback() {
-      this.#unsubscribe = current.subscribe(() => this.#draw());
+      const draw = () => this.#draw();
+      const stops = [current.subscribe(draw), watchIcons(draw)];
+      this.#unsubscribe = () => {
+        for (const stop of stops) stop();
+      };
       this.#draw();
     }
 
