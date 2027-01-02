@@ -86,7 +86,7 @@ add
 update（--force、--dry-run、--cwd、--preset、--single-preset、--storage-key、--use-client も使える）
   --force            編集済みのファイルも、すべて上書きする
   --summary <ファイル>
-                     版が変わったとき、変更点と残したファイルを Markdown で書き出す
+                     新しい版でファイルが変わるとき、変更点と残したファイルを Markdown で書き出す
 
 automate（--force、--dry-run、--cwd も使える）
   --force            編集したワークフローを、作り直したもので上書きする
@@ -433,7 +433,9 @@ function update(args: string[], output: Output): number {
   output.log(`${before.version ?? '0.18.0 以前'} → ${VERSION}`);
   report(output, cwd, project, result, { dryRun, force: values.force, files });
   singlePresetGuide(output, project, result, presetChanged);
-  if (!dryRun && values.summary !== undefined && before.version !== VERSION) writeFileSync(resolve(values.summary), summarize(before.version, project.dir, result.kept));
+  if (!dryRun && values.summary !== undefined && before.version !== VERSION && result.changed) {
+    writeFileSync(resolve(values.summary), summarize(before.version, project.dir, result.behind));
+  }
   if (!dryRun && result.created.length + result.updated.length > 0) {
     output.log('git diff で変更を確かめ、型検査とビルドを実行してください。');
     guideNote(output, cwd);
@@ -543,7 +545,7 @@ function status(args: string[], { log }: Output): number {
   const cwd = openDirectory(values.cwd);
   const project = requireProject(cwd, true);
   const { edited, missing } = inspectFiles(cwd, project);
-  const { files: _files, check: _check, version, ...installed } = project;
+  const { files: _files, skipped: _skipped, check: _check, version, ...installed } = project;
   if (values.json) {
     log(JSON.stringify({ cli: VERSION, version: version ?? null, ...installed, edited, missing }, null, 2));
     return 0;
