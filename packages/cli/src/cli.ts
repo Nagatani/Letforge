@@ -465,6 +465,7 @@ function automate(args: string[], output: Output): number {
   }
   output.log(`${path}：${{ created: '作成しました', updated: '更新しました', same: '変更はありません' }[result]}。週に 1 度、新しい版が出ていれば PR を作ります。`);
   if (plan.checks.length === 0) output.warn('package.json に typecheck・build・test がないので、更新後の検査は行いません。');
+  else output.log(`更新後に実行する検査: ${plan.checks.join('、')}（${plan.checkDir === '.' ? 'リポジトリの一番上の' : `${plan.checkDir} の `}package.json）。普段の CI で先に行う準備があれば、「検査する」の前に足してください。`);
   output.log(`
 使い始めるには:
 
