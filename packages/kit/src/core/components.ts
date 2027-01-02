@@ -57,7 +57,7 @@ export const COMPONENTS = {
   card: { label: 'カード', events: [], roles: [], related: [] },
   'data-table': {
     label: 'データテーブル',
-    events: ['sort.change', 'page.change'],
+    events: ['sort.change', 'page.change', 'check.on', 'check.off'],
     roles: ['search', 'sort', 'asc', 'desc'],
     related: [],
   },
@@ -76,6 +76,7 @@ export const COMPONENTS = {
   'file-upload': { label: 'ファイル選択', events: ['file.add', 'item.remove', 'toast.danger'], roles: [], related: [] },
   'pin-input': { label: '確認コード', events: ['slide.change'], roles: [], related: [] },
   'segmented-control': { label: 'セグメント', events: ['choice.change'], roles: [], related: [] },
+  'error-summary': { label: '誤りのまとめ', events: [], roles: [], related: [] },
   'form-section': { label: 'フォームの項目群', events: [], roles: [], related: [] },
   banner: { label: 'バナー', events: ['alert.close'], roles: [], related: [] },
   'confirm-dialog': { label: '確認ダイアログ', events: ['modal.open', 'modal.close'], roles: [], related: [] },

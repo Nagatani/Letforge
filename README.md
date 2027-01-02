@@ -6,7 +6,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 | 役割 | ライブラリ | 内容 |
 | --- | --- | --- |
-| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 59 種の部品を React と Web Components で（8 テーマ） |
+| UI | [Trellislet](https://github.com/Nagatani/Trellislet) | 60 種の部品を React と Web Components で（8 テーマ） |
 | アイコン | [Glyphlet](https://github.com/Nagatani/Glyphlet) | SVG アイコン 298 種 × 8 種の描き方、イラスト 34 種、CSS アニメーション 22 種、動きのプリセット 45 種 |
 | 効果音 | [Plucklet](https://github.com/Nagatani/Plucklet) | Web Audio API で合成する 86 音 × 10 テーマ |
 
@@ -37,7 +37,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 コピーする場合は、次のように実行します。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.24.0/letforge-0.24.0.tgz add button modal toast --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.25.0/letforge-0.25.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。

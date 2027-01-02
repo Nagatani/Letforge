@@ -24,6 +24,7 @@ Divider
 DocumentSheet
 Drawer
 EmptyState
+ErrorSummary
 FileUpload
 FormSection
 Heading
@@ -122,6 +123,7 @@ TlDivider
 TlDocumentSheet
 TlDrawer
 TlEmptyState
+TlErrorSummary
 TlFileUpload
 TlFormSection
 TlHeading

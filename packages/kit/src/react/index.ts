@@ -51,6 +51,7 @@ export * from 'trellislet/react/DescriptionList';
 export * from 'trellislet/react/Divider';
 export * from 'trellislet/react/DocumentSheet';
 export * from 'trellislet/react/EmptyState';
+export * from 'trellislet/react/ErrorSummary';
 export * from 'trellislet/react/FormSection';
 export * from 'trellislet/react/Heading';
 export * from 'trellislet/react/Kbd';

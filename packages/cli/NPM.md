@@ -3,7 +3,7 @@
 UI、アイコン、効果音が連動するデザインシステムです。プリセットを 1 つ選ぶと、画面の見た目・アイコンの描き方・操作音がまとめて切り替わります。
 
 ```sh
-npm install https://github.com/Nagatani/Letforge/releases/download/v0.24.0/letforge-0.24.0.tgz
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.25.0/letforge-0.25.0.tgz
 ```
 
 ## React（19 以上）
