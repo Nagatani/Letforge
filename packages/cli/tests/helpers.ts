@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { inject, onTestFinished } from 'vitest';
 import { run } from '../src/cli.ts';
+import type { Render } from '../src/merge.ts';
 
 /** 別案件に見立てた一時フォルダを作る。React と型定義は、このパッケージのものを参照する。 */
 export function createApp(): string {
@@ -16,10 +17,13 @@ export function createApp(): string {
 }
 
 /** CLI を実行し、終了コードと出力を返す。 */
-export function letforge(cwd: string, ...args: string[]) {
+export const letforge = (cwd: string, ...args: string[]) => letforgeWith(() => undefined, cwd, ...args);
+
+/** 前の版の取得を `render` に置き換えて実行する。テストでは通信しない。 */
+export function letforgeWith(render: Render, cwd: string, ...args: string[]) {
   const lines: string[] = [];
   const push = (text: string) => void lines.push(text);
-  const code = run([...args, '--cwd', cwd], { log: push, warn: push });
+  const code = run([...args, '--cwd', cwd], { log: push, warn: push }, render);
   return { code, output: lines.join('\n') };
 }
 
