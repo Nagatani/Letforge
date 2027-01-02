@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.23.1/letforge-0.23.1.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.24.0/letforge-0.24.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -30,7 +30,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.23.1/letforge-0.23
 | `letforge remove <部品...>` | 部品を外し、使わなくなったファイルを消す（`--icons` `--animations` `--sound` `--motion` `--inspector` も外せる） |
 | `letforge status` | 導入済みの版と内容、編集したファイルを表示する（`--json`） |
 | `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
-| `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--json`） |
+| `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--fix`、`--baseline`、`--format`） |
 | `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
 | `letforge eject <部品...>` | パッケージの部品を、自分のファイルとして取り出す（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#部品を取り出す)） |
 | `letforge migrate` | コピーで使っているプロジェクトを、パッケージに切り替える（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#コピーから切り替える)） |
@@ -228,6 +228,25 @@ CSS（Sass を含む）、JSX、HTML、Vue、Svelte、Astro のファイルを�
 
 ソースコードから分かることだけを調べます。表示しないと分からないことは、次の校正パネルで確かめてください。どちらも、指摘がなくても、WCAG などへの準拠を保証するものではありません。
 
+### 自動で直す
+
+```sh
+letforge check --fix --dry-run   # 直す内容を差分で見る
+letforge check --fix
+```
+
+直すのは、最初のテーマと既定の設定で**画面の結果が変わらないもの**だけです。トークンと同じ大きさの直書き（`8px` → `var(--tl-space-2)`）と、廃止予定の名前が対象です。JSX の `style` と色は、役割を人が選ぶ必要があるので直しません。
+
+`--near` を付けると、近い大きさにも置き換えます（`13px` → `var(--tl-space-3)`）。見た目が少し変わるので、画面を確かめてください。
+
+### 既存のプロジェクトに入れる
+
+```sh
+letforge check --baseline
+```
+
+今ある指摘を `letforge-baseline.json` に記録します。コミットすると、次からは**新しく増えた指摘だけ**を知らせます。直し終えたら、もう一度実行して記録を減らします。同じ行の内容を書き換えると、新しい指摘とみなします。
+
 ### 画面の校正パネル
 
 `letforge add --with-inspector` でコピーし、アプリの入口で、開発中だけ読み込みます。公開用のビルドには含まれません。
@@ -266,10 +285,34 @@ color: #e60012;
 ### CI で確かめる
 
 ```yaml
-- run: npx --yes https://nagatani.github.io/Letforge/letforge.tgz check
+- run: npx --yes https://nagatani.github.io/Letforge/letforge.tgz check --format github
 ```
 
+`--format github` を付けると、PR の該当する行に指摘が出ます。GitHub が 1 回の実行で行に出すのは、必須と推奨でそれぞれ 10 件までです。残りは実行の記録で見てください。Code scanning などに渡すときは `--format sarif` です。
+
 `letforge.tgz` は、いつも最新版を指します。バージョンの付いた URL は次の版が出ると使えなくなるので、CI にはこちらを使ってください。手元の npx は、一度取得した `letforge.tgz` を取り直しません。手元では版の付いた URL を使うか、[キャッシュを消して](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md#npx-が古い版を使い続ける)ください。
+
+### エディタに出す
+
+VS Code なら、`.vscode/tasks.json` に次を書き、「タスクの実行」から選びます。「問題」の一覧に出て、押すと該当する行に移ります。
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "letforge check",
+      "type": "shell",
+      "command": "npx --yes https://nagatani.github.io/Letforge/letforge.tgz check --format compact",
+      "problemMatcher": {
+        "owner": "letforge",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": { "regexp": "^(.+?):(\\d+):(\\d+): (error|warning): (.+) \\[([\\w-]+)\\]$", "file": 1, "line": 2, "column": 3, "severity": 4, "message": 5, "code": 6 }
+      }
+    }
+  ]
+}
+```
 
 ### AI に規則を伝える
 

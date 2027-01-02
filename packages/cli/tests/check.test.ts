@@ -2,7 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RULE_IDS } from '../../trellislet/src/guidelines/index.ts';
-import { run } from '../src/cli.ts';
+import { checkProject, planFixes, writeFixes } from '../src/check.ts';
+import { oldCode, run } from '../src/cli.ts';
+import { readProject } from '../src/project.ts';
 import { createApp, letforge } from './helpers.ts';
 
 function put(app: string, path: string, text: string) {
@@ -149,5 +151,81 @@ describe('guide', () => {
     expect(letforge(app, 'guide', '--write', 'broken.md').code).toBe(2);
     expect(readFileSync(join(app, 'broken.md'), 'utf8')).toContain('大事な文章');
     for (const file of ['../a.md', '/tmp/a.md', 'package.json', 'none/a.md']) expect(letforge(app, 'guide', '--write', file).code, file).toBe(2);
+  });
+});
+
+describe('check --fix', () => {
+  const start = () => {
+    const app = createApp();
+    letforge(app, 'add', 'button');
+    return app;
+  };
+  const read = (app: string, path: string) => readFileSync(join(app, path), 'utf8');
+
+  it('同じ大きさのトークンに替え、2 回目は何も変えない。改行は元のまま', () => {
+    const app = start();
+    put(app, 'src/a.css', '.a {\r\n  padding: 8px;\r\n  gap: 13px;\r\n}\r\n');
+    expect(letforge(app, 'check').output).toContain('このうち 1 件は、letforge check --fix で直せます。');
+    const dry = letforge(app, 'check', '--fix', '--dry-run').output;
+    expect(dry).toContain('+  padding: var(--tl-space-2);');
+    expect(read(app, 'src/a.css')).toContain('padding: 8px');
+    expect(letforge(app, 'check', '--fix').output).toContain('直しました: src/a.css');
+    const fixed = read(app, 'src/a.css');
+    expect(fixed).toBe('.a {\r\n  padding: var(--tl-space-2);\r\n  gap: 13px;\r\n}\r\n');
+    expect(letforge(app, 'check', '--fix').output).toContain('自動で直せるものはありませんでした');
+    expect(read(app, 'src/a.css')).toBe(fixed);
+    letforge(app, 'check', '--fix', '--near');
+    expect(read(app, 'src/a.css')).toContain('gap: var(--tl-space-3);');
+    expect(letforge(app, 'check', '--near').code).toBe(2);
+  });
+
+  it('記録した指摘は省き、増えた分だけを失敗にする', () => {
+    const app = start();
+    put(app, 'src/a.html', '<html><img src="a.png"></html>\n');
+    expect(letforge(app, 'check').code).toBe(1);
+    expect(letforge(app, 'check', '--baseline').output).toContain('今ある 2 件');
+    // 行がずれても、同じ指摘とみなす
+    put(app, 'src/a.html', '<!-- 注 -->\n<html><img src="a.png"></html>\n');
+    expect(letforge(app, 'check')).toMatchObject({ code: 0, output: expect.stringContaining('記録済みの 2 件は省きました') });
+    put(app, 'src/a.html', '<html><img src="a.png"></html>\n<img src="b.png">\n');
+    const { code, output } = letforge(app, 'check');
+    expect(code).toBe(1);
+    expect(output).toContain('必須 1、推奨 0');
+    put(app, 'src/a.html', '<html lang="ja"></html>\n');
+    expect(letforge(app, 'check').output).toContain('記録にある 2 件は、もう見つかりません');
+    put(app, 'letforge-baseline.json', '{');
+    expect(letforge(app, 'check').code).toBe(2);
+  });
+
+  it('PR やエディタに出す形式は、リポジトリの最上位からの場所で書く', () => {
+    const root = createApp();
+    mkdirSync(join(root, '.git'));
+    const app = join(root, 'apps/web');
+    put(root, 'apps/web/src/a.html', '<img src="a.png">\n');
+    expect(letforge(app, 'check', '--format', 'github').output).toMatch(/^::error file=apps\/web\/src\/a\.html,line=1,col=1,title=必須：画像に alt がない::<img> に alt がありません。%0A/);
+    expect(letforge(app, 'check', '--format', 'compact').output).toMatch(/^src\/a\.html:1:1: error: .* \[img-alt\]$/);
+    const sarif = JSON.parse(letforge(app, 'check', '--format', 'sarif').output);
+    expect(sarif.runs[0].results[0]).toMatchObject({ ruleId: 'img-alt', level: 'error', locations: [{ physicalLocation: { artifactLocation: { uri: 'apps/web/src/a.html' } } }] });
+    expect(letforge(app, 'check', '--format', 'xml').code).toBe(2);
+  });
+});
+
+describe('廃止予定のものからの移行', () => {
+  it('見本のプロジェクトで、予告 → 差分の提案 → 自動の書き換えを通す', () => {
+    const app = createApp();
+    letforge(app, 'add', 'button', 'text-input');
+    put(app, 'src/A.tsx', "import { Button, TextInput } from './letforge';\nexport const A = () => (\n  <>\n    <TextInput label=\"名前\" helpText=\"姓と名\" />\n    <Button variant=\"main\">保存する</Button>\n  </>\n);\n");
+    const deprecations = [
+      { component: 'TextInput', prop: 'helpText', since: '9.0.0', use: '`description` を使う', to: 'description' },
+      { component: 'Button', prop: 'variant', value: 'main', since: '9.0.0', use: '`primary` を使う', to: 'primary' },
+    ];
+    const project = readProject(app)!;
+    const old = oldCode(app, project, deprecations)!;
+    expect(old.text).toContain('src/A.tsx:4  <TextInput> の helpText は廃止予定です（9.0.0 から）。 → `description` を使う');
+    expect(old.markdown).toContain('+    <Button variant="primary">保存する</Button>');
+    const tokens = readFileSync(join(app, 'src/letforge/theme/tokens.css'), 'utf8');
+    writeFixes(app, planFixes(app, checkProject(app, project, tokens, [], deprecations).findings));
+    expect(readFileSync(join(app, 'src/A.tsx'), 'utf8')).toContain('<TextInput label="名前" description="姓と名" />\n    <Button variant="primary">');
+    expect(oldCode(app, project, deprecations)).toBeUndefined();
   });
 });

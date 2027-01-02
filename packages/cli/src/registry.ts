@@ -7,6 +7,7 @@ import { SOUND_EVENTS } from '../../kit/src/core/events.ts';
 import { ICON_ROLES } from '../../kit/src/core/icons.ts';
 import { CATEGORIES, SOUNDS } from '../../plucklet/src/sound-engine/catalog.ts';
 import { RULES } from '../../trellislet/src/guidelines/rules.ts';
+import { maturityOf, type Maturity } from '../../trellislet/src/guidelines/status.ts';
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import { COMPONENT_NAMES, elementName, FORMATS, pascal, type Format } from './names.ts';
 import type { Sources } from './plan.ts';
@@ -68,6 +69,8 @@ export interface Catalog {
   components: Array<{
     name: string;
     label: string;
+    /** 成熟度。 */
+    status: Maturity;
     formats: Format[];
     sounds: string[];
     icons: string[];
@@ -128,6 +131,7 @@ export function describe(sources: Sources): Catalog {
       return {
         name,
         label,
+        status: maturityOf(pascal(name)),
         formats: FORMATS.filter((format) => sources.has(componentPath(name, format))),
         sounds: [...new Set(events.map((event) => SOUND_EVENTS[event]))],
         icons: [...new Set([...roles.map((role) => ICON_ROLES[role]), ...related])],

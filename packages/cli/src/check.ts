@@ -1,9 +1,11 @@
 /** `letforge check` と `letforge guide`。規則と検査は Trellislet の guidelines にあり、ここではファイルの読み書きだけを受け持つ。 */
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { check, renderGuide, RULES, type Finding, type SourceFile } from '../../trellislet/src/guidelines/index.ts';
+import { applyEdits, check, renderGuide, RULES, type Deprecation, type Edit, type Finding, type SourceFile } from '../../trellislet/src/guidelines/index.ts';
 import { COMPONENT_NAMES, pascal } from './names.ts';
 import { checkDir, DEFAULT_DIR, UsageError, type Project } from './project.ts';
+import { VERSION } from './version.ts';
 
 const SOURCE = /\.(?:css|scss|less|[cm]?[jt]sx?|html?|vue|svelte|astro)$/;
 const EXCLUDED = /(?:\.d\.[cm]?ts|\.min\.\w+|\.(?:test|spec|stories)\.\w+|\.config\.\w+)$/;
@@ -47,12 +49,16 @@ export interface CheckResult {
   findings: Finding[];
   /** 調べたファイルの数。 */
   checked: number;
+  /** `--baseline` の記録にあり、省いた指摘の数。 */
+  known?: number;
+  /** 記録にあるのに、もう見つからない指摘の数。 */
+  gone?: number;
 }
 
 /** 検査と指示書に要る設定。コピーで使うときは letforge.json、パッケージで使うときは package.ts が用意する。 */
 export type CheckTarget = Pick<Project, 'dir' | 'format' | 'preset' | 'check' | 'components'> & { packaged?: boolean };
 
-export function checkProject(cwd: string, project: CheckTarget | null, originalTokens: string, targets: readonly string[] = []): CheckResult {
+export function checkProject(cwd: string, project: CheckTarget | null, originalTokens: string, targets: readonly string[] = [], deprecations?: readonly Deprecation[]): CheckResult {
   const dir = project?.dir ?? DEFAULT_DIR;
   const { ignore = [], off = {}, modes } = project?.check ?? {};
   const files = collect(cwd, [dir, ...ignore]);
@@ -77,16 +83,92 @@ export function checkProject(cwd: string, project: CheckTarget | null, originalT
     isLibrary: libraryTest(cwd, dir),
     off: Object.keys(off) as Array<keyof typeof off>,
     ...(modes && { modes }),
+    ...(deprecations && { deprecations }),
   }).filter(({ path }) => selected(path));
   return { findings, checked: files.filter(({ path }) => selected(path)).length };
 }
 
+// ---------- 自動で直す ----------
+
+/** 直せる指摘を、ファイルごとにまとめて当てはめる。`near` なら、近い値への置き換えもする。書き込みはしない。 */
+export function planFixes(cwd: string, findings: readonly Finding[], near = false): Map<string, { before: string; after: string }> {
+  const files = new Map<string, Edit[]>();
+  for (const { path, edits = [] } of findings) {
+    const own = edits.filter(({ exact }) => exact || near);
+    if (own.length > 0) files.set(path, [...(files.get(path) ?? []), ...own]);
+  }
+  return new Map(
+    [...files].map(([path, edits]) => {
+      const before = readFileSync(join(cwd, path), 'utf8').replaceAll('\r\n', '\n');
+      return [path, { before, after: applyEdits(before, edits) }];
+    }),
+  );
+}
+
+/** 直した内容を書き込む。改行の種類は、元のファイルに合わせる。 */
+export function writeFixes(cwd: string, fixes: ReturnType<typeof planFixes>): void {
+  for (const [path, { after }] of fixes) {
+    const crlf = readFileSync(join(cwd, path), 'utf8').includes('\r\n');
+    writeFileSync(join(cwd, path), crlf ? after.replaceAll('\n', '\r\n') : after);
+  }
+}
+
+// ---------- 今ある指摘の記録 ----------
+
+export const BASELINE_FILE = 'letforge-baseline.json';
+
+/** 行が増減しても同じ指摘と分かるよう、行番号ではなく行の内容で見分ける。 */
+function fingerprints(cwd: string, findings: readonly Finding[]): string[] {
+  const lines = new Map<string, string[]>();
+  return findings.map(({ path, line, rule }) => {
+    if (!lines.has(path)) lines.set(path, existsSync(join(cwd, path)) ? readFileSync(join(cwd, path), 'utf8').split(/\r?\n/) : []);
+    const text = lines.get(path)![line - 1]?.trim() ?? '';
+    return `${path} ${rule} ${createHash('sha256').update(text).digest('hex').slice(0, 12)}`;
+  });
+}
+
+const count = (keys: readonly string[]): Record<string, number> => {
+  const result: Record<string, number> = {};
+  for (const key of keys.toSorted()) result[key] = (result[key] ?? 0) + 1;
+  return result;
+};
+
+export function writeBaseline(cwd: string, findings: readonly Finding[]): void {
+  writeFileSync(join(cwd, BASELINE_FILE), `${JSON.stringify({ version: 1, findings: count(fingerprints(cwd, findings)) }, null, 2)}\n`);
+}
+
+/** 記録があれば、そこにある指摘を省く。 */
+export function withoutKnown(cwd: string, result: CheckResult): CheckResult {
+  const path = join(cwd, BASELINE_FILE);
+  if (!existsSync(path)) return result;
+  let left: Record<string, number>;
+  try {
+    const data = JSON.parse(readFileSync(path, 'utf8')) as { version?: unknown; findings?: unknown };
+    if (data.version !== 1 || typeof data.findings !== 'object' || data.findings === null) throw new Error();
+    left = { ...(data.findings as Record<string, number>) };
+  } catch {
+    throw new UsageError(`${BASELINE_FILE} を読み込めません。letforge check --baseline で作り直してください`);
+  }
+  const keys = fingerprints(cwd, result.findings);
+  const findings = result.findings.filter((_, index) => {
+    const key = keys[index]!;
+    if (!left[key]) return true;
+    left[key] -= 1;
+    return false;
+  });
+  return { ...result, findings, known: result.findings.length - findings.length, gone: Object.values(left).reduce((sum, value) => sum + value, 0) };
+}
+
+// ---------- 表示 ----------
+
 export const LEVELS = { error: '必須', warn: '推奨' } as const;
 
-export function formatFindings({ findings, checked }: CheckResult): string {
+export function formatFindings({ findings, checked, known = 0, gone = 0 }: CheckResult): string {
   if (checked === 0) return '調べるファイルがありません。--cwd か、letforge.json の check.ignore を確かめてください。';
   const count = (level: Finding['level']) => findings.filter((item) => item.level === level).length;
-  if (findings.length === 0) return `問題は見つかりませんでした（${checked} ファイル）`;
+  const note = known > 0 ? `\n${BASELINE_FILE} に記録済みの ${known} 件は省きました。` : '';
+  const fixed = gone > 0 ? `\n記録にある ${gone} 件は、もう見つかりません。letforge check --baseline で記録し直せます。` : '';
+  if (findings.length === 0) return `${known > 0 ? '新しい問題' : '問題'}は見つかりませんでした（${checked} ファイル）${note}${fixed}`;
   const lines: string[] = [];
   let current = '';
   for (const { path, line, column, level, rule, message, hint } of findings) {
@@ -100,8 +182,53 @@ export function formatFindings({ findings, checked }: CheckResult): string {
     const { title, why, ref } = RULES[rule];
     lines.push(`  ${rule}：${title}。${why}`, `      ${ref.label} ${ref.url}`);
   }
-  lines.push('', `必須 ${count('error')}、推奨 ${count('warn')}（${checked} ファイル）`);
+  lines.push('', `必須 ${count('error')}、推奨 ${count('warn')}（${checked} ファイル）${note}${fixed}`);
+  const fixable = findings.filter(({ edits }) => edits?.some(({ exact }) => exact)).length;
+  if (fixable > 0) lines.push(`このうち ${fixable} 件は、letforge check --fix で直せます。`);
   return lines.join('\n');
+}
+
+/** 1 件 1 行。エディタの「問題」の一覧に読み込ませる。 */
+export const formatCompact = ({ findings }: CheckResult): string =>
+  findings.map(({ path, line, column, level, rule, message, hint }) => `${path}:${line}:${column}: ${level === 'error' ? 'error' : 'warning'}: ${message}${hint ? ` ${hint}` : ''} [${rule}]`).join('\n');
+
+/** GitHub Actions の注釈。PR の該当する行に出る。`prefix` はリポジトリの最上位からの場所。 */
+export function formatGithub(result: CheckResult, prefix: string): string {
+  const escape = (text: string) => text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  const property = (text: string) => escape(text).replaceAll(':', '%3A').replaceAll(',', '%2C');
+  const lines = result.findings.map(({ path, line, column, level, rule, message, hint }) =>
+    `::${level === 'error' ? 'error' : 'warning'} file=${property(prefix + path)},line=${line},col=${column},title=${property(`${LEVELS[level]}：${RULES[rule].title}`)}::${escape(`${message}${hint ? `\n${hint}` : ''}`)}`);
+  return [...lines, formatFindings(result)].join('\n');
+}
+
+/** コードの検査結果の共通形式。GitHub の Code scanning や、エディタの拡張が読む。 */
+export function formatSarif({ findings }: CheckResult, prefix: string): string {
+  const ids = [...new Set(findings.map(({ rule }) => rule))];
+  return JSON.stringify(
+    {
+      $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+      version: '2.1.0',
+      runs: [
+        {
+          tool: {
+            driver: {
+              name: 'letforge', version: VERSION, informationUri: 'https://github.com/Nagatani/Letforge',
+              rules: ids.map((id) => ({
+                id, shortDescription: { text: RULES[id].title }, fullDescription: { text: RULES[id].why }, help: { text: RULES[id].todo }, helpUri: RULES[id].ref.url,
+              })),
+            },
+          },
+          columnKind: 'utf16CodeUnits',
+          results: findings.map(({ path, line, column, level, rule, message, hint }) => ({
+            ruleId: rule, ruleIndex: ids.indexOf(rule), level: level === 'error' ? 'error' : 'warning', message: { text: hint ? `${message} ${hint}` : message },
+            locations: [{ physicalLocation: { artifactLocation: { uri: encodeURI(prefix + path) }, region: { startLine: line, startColumn: column } } }],
+          })),
+        },
+      ],
+    },
+    null,
+    2,
+  );
 }
 
 export function guideFor(project: CheckTarget, runner: string): string {

@@ -1,14 +1,18 @@
 import { existsSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
+import { MATURITY_LABELS, type Deprecation } from '../../trellislet/src/guidelines/index.ts';
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { diffTexts, findBases, mergeTexts, renderRelease, type Render } from './merge.ts';
 import { automation, writeAutomation } from './automate.ts';
 import { changesBetween } from './changes.ts';
-import { checkProject, formatFindings, guideFor, LEVELS, writeGuide, type CheckTarget } from './check.ts';
+import {
+  BASELINE_FILE, checkProject, formatCompact, formatFindings, formatGithub, formatSarif, guideFor, LEVELS, planFixes, withoutKnown, writeBaseline, writeFixes, writeGuide,
+  type CheckTarget,
+} from './check.ts';
 import { LATEST, releaseUrl } from './command.ts';
 import { COMPONENT_NAMES, componentName, elementName, FORMATS, pascal, type Format } from './names.ts';
 import {
@@ -111,7 +115,12 @@ list
 
 check
   --strict           「推奨」の指摘だけでも、終了コードを 1 にする
-  --json             JSON で出力する
+  --fix              結果が変わらない書き換えだけを行う（トークンと同じ大きさの直書き、廃止予定の名前）
+  --near             --fix で、近い大きさへの置き換えもする。見た目が少し変わる
+  --dry-run          --fix で直す内容を表示し、書き込まない
+  --baseline         今ある指摘を ${BASELINE_FILE} に記録する。次からは、増えた分だけを知らせる
+  --format <形式>    text | json | compact（エディタ向け） | github（PR の行に表示） | sarif
+  --json             --format json と同じ
 
 guide
   --write <ファイル> AGENTS.md などに書き込む。印で囲んだ範囲だけを書き換える
@@ -403,7 +412,7 @@ function init(args: string[], output: Output): number {
 /** 更新の PR などに貼る説明。 */
 function summarize(
   from: string | undefined,
-  { dir, merged = [], kept = [], diff = () => '' }: { dir: string; merged?: readonly string[]; kept?: readonly string[]; diff?: (name: string) => string },
+  { dir, merged = [], kept = [], diff = () => '', old }: { dir: string; merged?: readonly string[]; kept?: readonly string[]; diff?: (name: string) => string; old?: string | undefined },
 ): string {
   const details = kept.map((name) => {
     const text = diff(name);
@@ -417,6 +426,7 @@ function summarize(
     `Letforge を ${from ?? '0.18.0 以前'} から ${VERSION} に更新します。\n`,
     changes.length > 0 && `## 変わったこと\n\n${changes.join('\n')}`,
     merged.length > 0 && `## 自分の変更を残して更新したファイル\n\n編集した内容に、新しい版の変更を合わせました。意図どおりか、差分を確かめてください。\n\n${merged.map((name) => `- \`${dir}/${name}\``).join('\n')}\n`,
+    old && `${old}\n`,
     kept.length > 0 &&
       `## 更新しなかったファイル\n\n新しい版と同じ場所を編集しているなどの理由で、前の版のまま残しました。取り込むには、マージしたあとで \`letforge update --conflict\` を実行し、印の付いた場所を直します。\n\n${details.slice(0, 8).join('\n')}${kept.slice(8).map((name) => `\n- \`${dir}/${name}\``).join('')}\n`,
   ]
@@ -425,21 +435,42 @@ function summarize(
 }
 
 /** URL で入れたパッケージの版を、この CLI の版にそろえる。 */
-function updatePackage(cwd: string, { url, version }: NonNullable<ReturnType<typeof packageUrl>>, summary: string | undefined, dryRun: boolean, { log }: Output): number {
+function updatePackage(cwd: string, target: CheckTarget, { url, version }: NonNullable<ReturnType<typeof packageUrl>>, summary: string | undefined, dryRun: boolean, { log }: Output): number {
   const next = releaseUrl(VERSION);
   if (version && isNewer(version)) throw new UsageError(`この CLI は ${VERSION} ですが、package.json は ${version} を指しています。\n${HOW_TO_RENEW}`);
   if (url === next) {
     log(`package.json は ${VERSION} を指しています。もっと新しい版にするには、最新の CLI で実行してください:\n\n  npx ${LATEST} update`);
     return 0;
   }
+  const old = oldCode(cwd, target);
   if (!dryRun) {
     replacePackageUrl(cwd, url, next);
-    if (summary !== undefined && version !== VERSION) writeFileSync(resolve(summary), summarize(version, { dir: DEFAULT_DIR }));
+    if (summary !== undefined && version !== VERSION) writeFileSync(resolve(summary), summarize(version, { dir: DEFAULT_DIR, old: old?.markdown }));
   }
   log(`${version ?? '版の付かない URL'} → ${VERSION}`);
   log(dryRun ? '--dry-run のため書き込んでいません' : 'package.json を書き換えました。npm install（pnpm などなら、そのインストール）のあと、型検査とビルドを実行してください。');
+  if (old) log(old.text);
   if (!dryRun) guideNote({ log, warn: log }, cwd);
   return 0;
+}
+
+/** 更新したあとに、廃止予定の書き方が自分のコードに残っていれば、直し方と一緒に返す。 */
+export function oldCode(cwd: string, target: CheckTarget, deprecations?: readonly Deprecation[]): { text: string; markdown: string } | undefined {
+  const { findings } = checkProject(cwd, target, readSources().get('trellislet/src/theme/tokens.css')!, [], deprecations);
+  const old = findings.filter(({ rule }) => rule === 'deprecated');
+  if (old.length === 0) return undefined;
+  const fixes = planFixes(cwd, old);
+  const diffs = [...fixes].map(([path, { before, after }]) => ({ path, diff: diffTexts(before, after) }));
+  const lines = old.map(({ path, line, message, hint }) => `${path}:${line}  ${message}${hint ? ` → ${hint}` : ''}`);
+  const how = fixes.size > 0 ? 'letforge check --fix で直せるもの' : '';
+  return {
+    text: [`\n廃止予定の書き方が ${old.length} か所あります。次のメジャー版で動かなくなります。`, ...lines.map((line) => `  ${line}`), ...(how ? [`\n${how}:`, ...diffs.map(({ path, diff }) => `${path}\n${diff}`)] : [])].join('\n'),
+    markdown: [
+      `## 廃止予定の書き方（${old.length} か所）\n\n次のメジャー版で動かなくなります。この PR では直していません。\n`,
+      ...lines.map((line) => `- ${line.replaceAll('<', '&lt;')}`),
+      ...(how ? [`\n\`letforge check --fix\` で直せるもの：\n\n~~~~diff\n${diffs.map(({ path, diff }) => `# ${path}\n${diff}`).join('\n').slice(0, 6000)}\n~~~~`] : []),
+    ].join('\n'),
+  };
 }
 
 /** 導入済みのファイルを、この CLI の版にそろえる。 */
@@ -448,8 +479,9 @@ function update(args: string[], output: Output, render: Render): number {
   const { values, positionals } = parse(args, { ...options, summary: { type: 'string' }, conflict: { type: 'boolean', default: false } });
   if (positionals.length > 0) throw new UsageError(`update は導入済みのすべてのファイルが対象です。部品は指定できません: ${positionals.join(' ')}`);
   const directory = openDirectory(values.cwd);
-  const installed = readPackageProject(directory) && packageUrl(directory);
-  if (installed) return updatePackage(directory, installed, values.summary, values['dry-run'], output);
+  const packaged = readPackageProject(directory);
+  const installed = packaged && packageUrl(directory);
+  if (installed) return updatePackage(directory, asTarget(packaged), installed, values.summary, values['dry-run'], output);
   const before = requireProject(directory, values['allow-older']);
   const { cwd, project, presetChanged } = openProject(values);
   const sources = readSources();
@@ -466,6 +498,8 @@ function update(args: string[], output: Output, render: Render): number {
   output.log(`${before.version ?? '0.18.0 以前'} → ${VERSION}`);
   report(output, cwd, project, result, { dryRun, force: values.force, files, bases });
   singlePresetGuide(output, project, result, presetChanged);
+  const old = oldCode(cwd, project);
+  if (old) output.log(old.text);
   if (!dryRun && values.summary !== undefined && before.version !== VERSION && result.changed) {
     writeFileSync(resolve(values.summary), 
       summarize(before.version, {
@@ -473,6 +507,7 @@ function update(args: string[], output: Output, render: Render): number {
         merged: result.merged,
         kept: result.behind,
         diff: (name) => (bases.has(name) ? diffTexts(bases.get(name)!, files.get(name)!) : ''),
+        old: old?.markdown,
       }),
     );
   }
@@ -818,8 +853,8 @@ function list(args: string[], { log }: Output): number {
   }
   if (!kind || kind === 'components') {
     log(`部品（${catalog.components.length}）\n`);
-    for (const { name, label, sounds, icons, wc } of catalog.components) {
-      log(`  ${pad(name, 18)}${label}`);
+    for (const { name, label, status, sounds, icons, wc } of catalog.components) {
+      log(`  ${pad(name, 18)}${label}${status === 'stable' ? '' : `（${MATURITY_LABELS[status]}）`}`);
       if (sounds.length > 0) log(`  ${' '.repeat(18)}音: ${sounds.join(', ')}`);
       if (icons.length > 0) log(`  ${' '.repeat(18)}アイコン: ${icons.join(', ')}`);
       if (wc && values.wc) {
@@ -873,21 +908,66 @@ function asTarget({ elements, preset, check }: PackageProject): CheckTarget {
   };
 }
 
+/** リポジトリの最上位から見た、プロジェクトの場所。末尾に / を付ける。 */
+function repositoryPrefix(cwd: string): string {
+  let root = cwd;
+  while (!existsSync(join(root, '.git'))) {
+    if (dirname(root) === root) return '';
+    root = dirname(root);
+  }
+  const path = relative(root, cwd).replaceAll('\\', '/');
+  return path && `${path}/`;
+}
+
 function runCheck(args: string[], output: Output): number {
   const { log } = output;
   const { values, positionals } = parse(args, {
     strict: { type: 'boolean', default: false },
     json: { type: 'boolean', default: false },
+    format: { type: 'string' },
+    fix: { type: 'boolean', default: false },
+    near: { type: 'boolean', default: false },
+    baseline: { type: 'boolean', default: false },
+    'dry-run': COMMON['dry-run'],
     cwd: { type: 'string' },
   });
+  const format = oneOf('形式', values.format, ['text', 'json', 'compact', 'github', 'sarif'] as const) ?? (values.json ? 'json' : 'text');
+  if (values.near && !values.fix) throw new UsageError('--near は --fix と一緒に使います');
+  if (values['dry-run'] && !values.fix) throw new UsageError('check の --dry-run は --fix と一緒に使います');
+  if (values.baseline && (values.fix || positionals.length > 0)) throw new UsageError('--baseline は、プロジェクト全体の今の指摘を記録します。パスや --fix とは一緒に使えません');
   const cwd = openDirectory(values.cwd);
   const packaged = readPackageProject(cwd);
   const project = packaged ? null : readProject(cwd);
   warnOlder(output, project);
-  const result = checkProject(cwd, packaged ? asTarget(packaged) : project, readSources().get('trellislet/src/theme/tokens.css')!, positionals);
-  log(values.json ? JSON.stringify(result, null, 2) : formatFindings(result));
+  const inspect = () => checkProject(cwd, packaged ? asTarget(packaged) : project, readSources().get('trellislet/src/theme/tokens.css')!, positionals);
+  let found = inspect();
   // 何も調べていないのに、合格に見えないようにする
-  if (result.checked === 0) return 2;
+  if (found.checked === 0) {
+    log(formatFindings(found));
+    return 2;
+  }
+  if (values.baseline) {
+    writeBaseline(cwd, found.findings);
+    log(`今ある ${found.findings.length} 件を ${BASELINE_FILE} に記録しました。次からは、新しく増えた指摘だけを知らせます。コミットしてください。`);
+    return 0;
+  }
+  if (values.fix) {
+    const fixes = planFixes(cwd, found.findings, values.near);
+    // 結果を機械が読むときに、混ざらないようにする
+    const say = format === 'text' ? log : output.warn;
+    if (values['dry-run']) {
+      for (const [path, { before, after }] of fixes) say(`${path}\n${diffTexts(before, after)}\n`);
+      say(`${fixes.size} ファイルを直せます。--dry-run のため書き込んでいません\n`);
+    } else {
+      writeFixes(cwd, fixes);
+      for (const path of fixes.keys()) say(`直しました: ${path}`);
+      say(fixes.size > 0 ? '画面を開いて、見た目を確かめてください。\n' : '自動で直せるものはありませんでした。\n');
+      found = inspect();
+    }
+  }
+  const result = withoutKnown(cwd, found);
+  const show = { text: () => formatFindings(result), json: () => JSON.stringify(result, null, 2), compact: () => formatCompact(result), github: () => formatGithub(result, repositoryPrefix(cwd)), sarif: () => formatSarif(result, repositoryPrefix(cwd)) };
+  log(show[format]());
   return result.findings.some(({ level }) => values.strict || level === 'error') ? 1 : 0;
 }
 

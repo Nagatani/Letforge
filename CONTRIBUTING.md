@@ -87,6 +87,15 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 1. `packages/kit/src/core/components.ts` に、音とアイコンの関係を書く
 2. 音やアイコンを付けるなら `packages/kit/src/react/<名前>.tsx` を作り、`index.ts` に加える
 
+新しい部品は、Trellislet の `src/guidelines/status.ts` で「試験中」から始めます。マイナー版を 1 つ以上はさみ、props やイベントを変えずに済んだら外します。
+
+## 名前や指定を廃止するとき
+
+1. 新しい書き方を加え、古いほうも動くまま残す。型に `@deprecated` を付ける。
+2. Trellislet の `src/guidelines/status.ts` の `DEPRECATIONS` に、代わりの書き方を加える。名前を替えるだけで済むなら `to` も書く。`update`・`check`・`check --fix` が、これを使って案内する。
+3. CHANGELOG の「確かめること」に書き、マイナー版として出す。
+4. 次のメジャー版で、古いほうと `DEPRECATIONS` の項目を外す。`1.0.0` までは、予告からマイナー版を 2 つ以上はさめば外してよい。
+
 ## 音を増やすとき
 
 1. Plucklet の `catalog.ts` と `themes/` に、全テーマ分のレシピを加える

@@ -2,6 +2,26 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.24.0（2027-01-03）
+
+### 追加
+
+- `letforge check --fix`：結果が変わらない書き換えだけを自動で行う。`--near` で近い大きさにも置き換え、`--dry-run` で差分だけを見る（[説明](https://github.com/Nagatani/Letforge/blob/main/packages/cli/README.md#自動で直す)）
+- `letforge check --baseline`：今ある指摘を記録し、新しく増えた分だけを知らせる
+- `letforge check --format github | sarif | compact`：PR の行やエディタに指摘を出す
+- 部品に成熟度（試験中・安定・廃止予定）を付け、`letforge list` と指示書に示す。廃止予定のものを使っていると、`update` と `check` が代わりを示す
+- 部品ごとに、アクセシビリティをどこまで確かめたかを[ショーケース](https://nagatani.github.io/Trellislet/)に示す
+
+### 修正
+
+- Calendar・DatePicker の、前後の月の日付が薄くて読みにくかった
+- LedgerTable を、狭い画面でキーボードで横に動かせなかった
+
+### 確かめること
+
+- 前後の月の日付は、曜日の色が付かず、`--tl-text-muted` の色になります
+- LedgerTable は、Tab キーで表の枠にも止まるようになります（DataTable と同じ）
+
 ## 0.23.1（2027-01-02）
 
 ### 修正
