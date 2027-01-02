@@ -52,7 +52,10 @@ export interface Automation {
   /** `root` からの相対パス。 */
   path: string;
   text: string;
+  /** 更新したあとに実行するスクリプト。 */
   checks: string[];
+  /** それを実行するフォルダ。`root` からの相対パス。 */
+  checkDir: string;
 }
 
 /** `project` は、コピーで使うときの設定。パッケージで使うなら `null`。 */
@@ -70,7 +73,11 @@ export function automation(cwd: string, project: Project | null): Automation {
   const lock = findUp(cwd, root, managers.flatMap(([, { lock: names }]) => names));
   const [pm, manager] = managers.find(([, { lock: names }]) => names.some((item) => lock?.endsWith(item))) ?? ['npm', { ...MANAGERS.npm!, frozen: 'npm install --no-package-lock' }];
   const nodeFile = findUp(cwd, root, ['.nvmrc', '.node-version']);
-  const checks = findChecks(cwd);
+  // モノレポでは、ほかのパッケージを先にビルドしないと検査できないことが多い。全体の手順が一番上にあれば、そちらを使う
+  const top = lock ? dirname(lock) : cwd;
+  const shared = top === cwd ? [] : findChecks(top);
+  const checks = shared.length > 0 ? shared : findChecks(cwd);
+  const checkDir = shared.length > 0 ? posix(relative(cwd, top)) : '';
   const guide = hasGuide(cwd);
   const changed = [
     ...(project ? [CONFIG_FILE, project.dir] : ['package.json', ...(lock ? [posix(relative(cwd, lock))] : [])]),
@@ -149,7 +156,7 @@ ${[manager.setup, install].filter(Boolean).map((line) => `          ${line}\n`).
         if: steps.letforge.outputs.version
         run: |
           printf '\\n## 検査の結果\\n\\n' >> "$SUMMARY"
-          for script in ${checks.join(' ')}; do
+${checkDir && `          cd ${checkDir} # 全体の手順を使う\n`}          for script in ${checks.join(' ')}; do
             if ${pm} run "$script"; then result='✅ 成功'; else result='❌ 失敗'; fi
             echo "- \\\`$script\\\`: $result" >> "$SUMMARY"
           done
@@ -182,7 +189,7 @@ ${[manager.setup, install].filter(Boolean).map((line) => `          ${line}\n`).
               gh pr close "$number" --comment "Letforge $VERSION の PR に置き換えました。"
             done
 `;
-  return { name, root, path: `.github/workflows/letforge-update${slug && `-${slug}`}.yml`, text, checks };
+  return { name, root, path: `.github/workflows/letforge-update${slug && `-${slug}`}.yml`, text, checks, checkDir: shared.length > 0 ? posix(relative(root, top)) || '.' : sub || '.' };
 }
 
 export function writeAutomation({ root, path, text }: Automation, force: boolean): 'created' | 'updated' | 'same' | 'kept' {

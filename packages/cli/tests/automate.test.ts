@@ -113,6 +113,19 @@ describe('automate', () => {
     const text = read(root, '.github/workflows/letforge-update-packages-my-web.yml');
     for (const part of ['working-directory: "packages/my web"', 'letforge/packages-my-web/update-', 'git add -- package.json ../../pnpm-lock.yaml']) expect(text).toContain(part);
   });
+
+  it('モノレポの一番上に検査のスクリプトがあれば、そちらを使う', () => {
+    const root = createApp();
+    git(root, 'init');
+    write(root, { 'package-lock.json': '{}', 'package.json': '{ "scripts": { "build": "npm run build -ws", "test": "vitest run" } }', 'apps/web/package.json': '{ "scripts": { "build": "vite build" } }' });
+    const app = join(root, 'apps/web');
+    letforge(app, 'init');
+    expect(letforge(app, 'automate').output).toContain('build、test（リポジトリの一番上');
+    expect(read(root, '.github/workflows/letforge-update-apps-web.yml')).toMatch(/cd \.\.\/\.\. .*\n +for script in build test; do/);
+    write(root, { 'package.json': '{}' });
+    expect(letforge(app, 'automate', '--force').output).toContain('build（apps/web');
+    expect(read(root, '.github/workflows/letforge-update-apps-web.yml')).not.toContain('cd ../..');
+  });
 });
 
 /** ワークフローの `run:` を、書いてある順に実行する。 */

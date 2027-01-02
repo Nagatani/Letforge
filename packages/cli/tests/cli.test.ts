@@ -383,7 +383,7 @@ describe('配布', () => {
   });
 
   it('README の URL が、現在のバージョンと合っている', () => {
-    for (const path of [join(root, 'README.md'), join(root, '../../README.md')]) {
+    for (const path of ['README.md', 'NPM.md', '../../README.md', '../../docs/package.md'].map((name) => join(root, name))) {
       const versions = [...readFileSync(path, 'utf8').matchAll(/letforge-([\d.]+)\.tgz/g)].map((match) => match[1]);
       expect(new Set(versions), path).toEqual(new Set([pkg.version]));
     }
