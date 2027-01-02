@@ -2,6 +2,20 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.26.0（2027-01-03）
+
+### 追加
+
+- 高コントラスト：`data-contrast="more"` で、テーマの色味を保ったまま、文字を 7:1、枠と塗りを 4.5:1 以上にする。`auto` は OS の設定に合わせる。画面からは `update({ contrast: 'more' })`（[説明](https://github.com/Nagatani/Trellislet#見やすさの設定)）
+- 強制カラー（Windows のコントラスト テーマ）で、スイッチのオンとオフ、選択中の項目、進み具合などが見分けられる
+- `letforge tokens`：色や寸法を、Design Tokens の標準形式か Figma 用の JSON で書き出す。[公開ページ](https://nagatani.github.io/Letforge/)からも保存できる（[説明](https://github.com/Nagatani/Letforge/blob/main/packages/cli/README.md#色や寸法を-json-で書き出す)）
+- 画面の言葉の規則 `button-text` `error-text` `term`：「送信」だけのボタンや、直し方のないエラー文を知らせる。使う言葉は `letforge.json` の `check.terms` で決められる
+
+### 確かめること
+
+- Avatar の在席の印に形を足しました。在席は塗り、取り込み中は横線、離席は輪です。色だけでは見分けにくい人がいるためです
+- `letforge check` の「推奨」の指摘が、言葉の規則の分だけ増えることがあります。`--strict` で使っているときは、`--baseline` で今ある分を記録できます
+
 ## 0.25.0（2027-01-03）
 
 ### 追加

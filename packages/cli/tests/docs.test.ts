@@ -62,7 +62,7 @@ describe.each(DOCS)('%s', (name) => {
       .filter((command) => command !== 'add button --icons trash, bell');
     for (const command of commands) {
       const [verb, ...args] = command.split(/\s+/);
-      expect(['init', 'add', 'update', 'automate', 'remove', 'status', 'list', 'check', 'guide', 'eject', 'migrate', '--version'], command).toContain(verb);
+      expect(['init', 'add', 'update', 'automate', 'remove', 'status', 'list', 'check', 'guide', 'tokens', 'eject', 'migrate', '--version'], command).toContain(verb);
       if (verb === 'add') expect(() => parseAdd(args), command).not.toThrow();
       if (verb === 'list') expect(run([verb, ...args], { log() {}, warn() {} }), command).toBe(0);
     }

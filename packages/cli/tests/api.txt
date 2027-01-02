@@ -8,6 +8,7 @@ Banner
 Breadcrumb
 Button
 ButtonGroup
+CONTRASTS
 Calendar
 Card
 Checkbox
@@ -89,6 +90,7 @@ useSound
 useToast
 
 # letforge/elements
+CONTRASTS
 DENSITIES
 ICON_ROLES
 ICON_VARIANTS

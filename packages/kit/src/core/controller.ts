@@ -13,6 +13,10 @@ export type TextSize = (typeof TEXT_SIZES)[number];
 export const DENSITIES = ['normal', 'touch', 'auto'] as const;
 export type Density = (typeof DENSITIES)[number];
 
+/** 文字と線の濃さ。`auto` は、OS の設定で求められたときだけ `more` にする。 */
+export const CONTRASTS = ['normal', 'more', 'auto'] as const;
+export type Contrast = (typeof CONTRASTS)[number];
+
 /** 利用者が選んだ設定。`ui` `icon` `sound` `motion` は、プリセットからの上書き。 */
 export interface LetforgeSettings {
   preset: PresetName;
@@ -25,6 +29,8 @@ export interface LetforgeSettings {
   textSize: TextSize;
   /** 省略すると、HTML に書いた `data-density` のままにする。 */
   density?: Density;
+  /** 省略すると、HTML に書いた `data-contrast` のままにする。 */
+  contrast?: Contrast;
   muted: boolean;
   /** 0〜1 */
   volume: number;
@@ -95,6 +101,7 @@ export function sanitizeSettings(input: unknown): Partial<LetforgeSettings> {
   if ((MOTION_THEMES as readonly unknown[]).includes(input.motion)) result.motion = input.motion as MotionTheme;
   if ((TEXT_SIZES as readonly unknown[]).includes(input.textSize)) result.textSize = input.textSize as TextSize;
   if ((DENSITIES as readonly unknown[]).includes(input.density)) result.density = input.density as Density;
+  if ((CONTRASTS as readonly unknown[]).includes(input.contrast)) result.contrast = input.contrast as Contrast;
   if (typeof input.muted === 'boolean') result.muted = input.muted;
   if (isWithin(input.volume, 0, 1)) result.volume = input.volume;
   if (isObject(input.icon)) {
@@ -162,6 +169,7 @@ export function createController(options: ControllerOptions = {}): Controller {
     target.dataset.textSize = theme.textSize;
     target.dataset.motion = theme.motion;
     if (settings.density) target.dataset.density = settings.density;
+    if (settings.contrast) target.dataset.contrast = settings.contrast;
     engine?.setTheme(theme.sound);
     engine?.setVolume(theme.volume);
     engine?.setMuted(theme.muted);

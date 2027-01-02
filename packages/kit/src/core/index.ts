@@ -1,6 +1,8 @@
 export {
   TEXT_SIZES,
+  CONTRASTS,
   DENSITIES,
+  type Contrast,
   type Density,
   type TextSize,
   createController,

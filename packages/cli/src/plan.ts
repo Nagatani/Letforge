@@ -138,9 +138,15 @@ function pick(source: string, block: RegExp, names: readonly string[], nameOf: (
 function singlePresetTokens(source: string, theme: string): string {
   let kept = 0;
   const result = source.replace(
-    /(?:\/\* -+ [^\n]* -+ \*\/\n)?:where\(([^{}]*)\) \{\n[^{}]*\}\n\n?/g,
+    /(?:\/\* -+ [^\n]* -+ \*\/\n)? *:where\(([^{}]*)\) \{\n[^{}]*\}\n\n?/g,
     (block, selector: string) => {
       if (selector.includes('data-motion')) return block;
+      if (selector.includes('data-contrast')) {
+        // 明るい表示の側にも、除く条件として暗い表示の指定が入っている
+        const [, setting, , mode] = /^\[data-contrast='(\w+)'\](\[data-theme='\w+'\])?(\[data-mode='dark'\])?/.exec(selector)!;
+        if (!selector.includes(`[data-theme='${theme}']`)) return '';
+        return block.replace(selector, () => `[data-contrast='${setting}']${mode ?? ":not([data-mode='dark'])"}`);
+      }
       const dark = selector.includes("[data-mode='dark']");
       const owner = /\[data-theme='(\w+)'\]/.exec(selector)?.[1] ?? (dark ? 'minimal' : undefined);
       if (!owner) return block;

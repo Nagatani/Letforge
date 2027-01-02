@@ -1,4 +1,4 @@
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
@@ -47,6 +47,7 @@ import {
 } from './project.ts';
 import { describe, readSources } from './registry.ts';
 import { templateComponents, templatesDir, writeTemplates } from './templates.ts';
+import { exportTokens, MODES, themesIn, TOKEN_FORMATS, tokenFiles } from './tokens.ts';
 import { isNewer, VERSION } from './version.ts';
 
 const HELP = `letforge — UI・アイコン・効果音が連動するデザインシステムの道具
@@ -61,6 +62,7 @@ const HELP = `letforge — UI・アイコン・効果音が連動するデザイ
   letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / templates / rules
   letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
   letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
+  letforge tokens                  色や寸法を、Figma などで読める JSON（DTCG 形式）にする
   letforge eject <部品...>         パッケージの部品を、自分のファイルとして取り出す
   letforge migrate                 コピーで使っているプロジェクトを、パッケージに切り替える
   letforge --version               CLI の版を表示する
@@ -124,6 +126,12 @@ check
 
 guide
   --write <ファイル> AGENTS.md などに書き込む。印で囲んだ範囲だけを書き換える
+
+tokens
+  --format <形式>    ${TOKEN_FORMATS.join(' | ')}（既定は dtcg）。figma は、Figma が読み込める値だけにする
+  --preset <名前>    このテーマだけにする
+  --mode <明暗>      ${MODES.join(' | ')}。この明暗だけにする
+  --write <フォルダ> テーマと明暗ごとのファイルを書き込む。指定しなければ、1 つだけを画面に出す
 `;
 
 const COMMON = {
@@ -989,10 +997,37 @@ function guide(args: string[], output: Output): number {
   return 0;
 }
 
+function runTokens(args: string[], output: Output): number {
+  const { values, positionals } = parse(args, { format: { type: 'string' }, preset: { type: 'string' }, mode: { type: 'string' }, write: { type: 'string' }, cwd: { type: 'string' } });
+  if (positionals.length > 0) throw new UsageError(`書き込み先は --write で指定してください。例: letforge tokens --write ${positionals[0]}`);
+  const cwd = openDirectory(values.cwd);
+  const format = oneOf('--format', values.format, TOKEN_FORMATS) ?? 'dtcg';
+  const mode = oneOf('--mode', values.mode, MODES);
+  const packaged = readPackageProject(cwd);
+  // プロジェクトの中では、置いてあるファイルを使う。自分で変えた色も含まれる
+  const project = packaged ? null : loadProject(cwd, true);
+  const installed = project && join(cwd, project.dir, 'theme/tokens.css');
+  const css = installed && existsSync(installed) ? readFileSync(installed, 'utf8') : readSources().get('trellislet/src/theme/tokens.css')!;
+  const preset = packaged?.preset ?? project?.preset ?? 'minimal';
+  const themes = themesIn(css, preset);
+  const theme = oneOf('--preset', values.preset, themes);
+
+  if (values.write === undefined) {
+    output.log(JSON.stringify(exportTokens(css, { theme: theme ?? (themes.includes(preset) ? preset : themes[0]!), mode: mode ?? 'light', format }), null, 2));
+    return 0;
+  }
+  const dir = checkDir(cwd, values.write);
+  const files = tokenFiles(css, theme ? [theme] : themes, mode ? [mode] : MODES, format);
+  mkdirSync(join(cwd, dir), { recursive: true });
+  for (const [name, text] of files) writeFileSync(join(cwd, dir, name), text);
+  output.log(`${dir} に ${files.size} ファイルを書き込みました。原本は tokens.css です。色を変えたら、もう一度実行してください。`);
+  return 0;
+}
+
 /** CLI の本体。終了コードを返す。 */
 export function run(argv: string[], output: Output, render: Render = renderRelease): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update: (rest, out) => update(rest, out, render), automate, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update: (rest, out) => update(rest, out, render), automate, remove, status, list, check: runCheck, guide, tokens: runTokens, eject: runEject, migrate };
   try {
     if (command === '--version' || command === '-v' || command === 'version') {
       output.log(VERSION);

@@ -146,6 +146,12 @@ describe('add', () => {
         // data-theme を書かなくても、固定したテーマになる
         expect(resolve(single, { 'data-mode': mode, 'data-motion': motion })).toEqual(tokens);
       }
+      // 高コントラストの色も、指定があるときと、OS の設定で切り替わるときの両方で残る
+      const more = resolve(single, { 'data-mode': mode, 'data-motion': 'none', 'data-contrast': 'more' });
+      expect(more).toEqual(resolve(full, { 'data-theme': preset, 'data-mode': mode, 'data-motion': 'none', 'data-contrast': 'more' }));
+      for (const setting of ['more', 'auto']) {
+        expect(read(single, 'theme/tokens.css').split(`[data-contrast='${setting}']`).length - 1, setting).toBe(2);
+      }
     }
     const css = read(single, 'theme/tokens.css');
     const themes = new Set([...css.matchAll(/\[data-theme='(\w+)'\](?!:not)/g)].map((match) => match[1]));

@@ -28,6 +28,7 @@ import { useState } from 'react';
 import { IconSetCards } from '../parts/IconSetCards';
 import { PresetCards } from '../parts/PresetCards';
 import { ThemeControls } from '../parts/ThemeControls';
+import { TokenDownload } from '../parts/TokenDownload';
 
 interface SoundRow {
   id: SoundId;
@@ -69,6 +70,7 @@ export function HomePage() {
         <p className="hint">プリセットを土台に、UI・アイコン・音・動きを個別に上書きできます。</p>
         <Card>
           <ThemeControls />
+          <TokenDownload />
         </Card>
       </section>
       <section className="section" aria-labelledby="sounds">
