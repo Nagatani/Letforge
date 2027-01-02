@@ -39,7 +39,7 @@ function libraryTest(cwd: string, dir: string) {
       const target = relative(root, resolve(cwd, dirname(path), specifier)).replaceAll('\\', '/');
       return !target.startsWith('..');
     }
-    return specifier.split('/').slice(1).includes(name) || /^(?:trellislet|@letforge\/kit)(?:\/|$)/.test(specifier);
+    return specifier.split('/').slice(1).includes(name) || /^(?:trellislet|@letforge\/kit|letforge)(?:\/|$)/.test(specifier);
   };
 }
 
@@ -49,12 +49,16 @@ export interface CheckResult {
   checked: number;
 }
 
-export function checkProject(cwd: string, project: Project | null, originalTokens: string, targets: readonly string[] = []): CheckResult {
+/** 検査と指示書に要る設定。コピーで使うときは letforge.json、パッケージで使うときは package.ts が用意する。 */
+export type CheckTarget = Pick<Project, 'dir' | 'format' | 'preset' | 'check' | 'components'> & { packaged?: boolean };
+
+export function checkProject(cwd: string, project: CheckTarget | null, originalTokens: string, targets: readonly string[] = []): CheckResult {
   const dir = project?.dir ?? DEFAULT_DIR;
   const { ignore = [], off = {}, modes } = project?.check ?? {};
   const files = collect(cwd, [dir, ...ignore]);
   const tokensPath = `${dir}/theme/tokens.css`;
-  const installed = existsSync(join(cwd, tokensPath));
+  // パッケージで使うときは、手元に原本がない
+  const installed = !project?.packaged && existsSync(join(cwd, tokensPath));
   const tokens = { path: tokensPath, text: installed ? readFileSync(join(cwd, tokensPath), 'utf8').replaceAll('\r\n', '\n') : originalTokens };
 
   const paths = targets.map((target) => {
@@ -100,12 +104,12 @@ export function formatFindings({ findings, checked }: CheckResult): string {
   return lines.join('\n');
 }
 
-export function guideFor(project: Project, runner: string): string {
+export function guideFor(project: CheckTarget, runner: string): string {
   return renderGuide({
     // 名前の表記（kebab-case）を、React 版の名前にそろえる
     installed: COMPONENT_NAMES.filter((name) => Object.hasOwn(project.components, name)).map(pascal),
     elements: project.format === 'wc',
-    dir: project.dir,
+    dir: project.packaged ? `letforge/${project.format === 'wc' ? 'elements' : 'react'}` : project.dir,
     theme: project.preset,
     checkCommand: `${runner} check`,
     addCommand: `${runner} add`,

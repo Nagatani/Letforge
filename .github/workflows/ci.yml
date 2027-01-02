@@ -37,6 +37,37 @@ jobs:
         with:
           path: apps/hub/dist
 
+  # 新しい版を npm に公開する。リポジトリの変数 NPM_PUBLISH が true のときだけ動く（手順は CONTRIBUTING.md）
+  npm:
+    if: github.ref == 'refs/heads/main' && vars.NPM_PUBLISH == 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    environment: npm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # 公開に使う権限があるので、キャッシュは使わない
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: 新しい版なら公開する
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          published=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/letforge/$version")
+          if [ "$published" = 200 ]; then echo "$version は公開済みです"; exit 0; fi
+          if [ "$published" != 404 ]; then echo "npm に確かめられませんでした（$published）"; exit 1; fi
+          node packages/cli/scripts/pack.ts "$RUNNER_TEMP/npm"
+          npm publish "$RUNNER_TEMP/npm/letforge-$version.tgz" --access public
+
   # すべての検査を通った main だけを GitHub Pages に公開する
   deploy:
     if: github.ref == 'refs/heads/main'

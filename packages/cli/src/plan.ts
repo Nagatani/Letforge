@@ -421,7 +421,7 @@ ${icons.length > 0 ? "export * from './icons/switchable';\n" : ''}${animations.l
  * サーバーコンポーネントから直接読み込めるように、React の部品とフックに付ける。使わない環境では、ビルドの警告になることがある。
  * index.ts には付けない（`export *` のあるファイルには使えないため）。
  */
-const clientDirective = (target: string, code: string) =>
+export const clientDirective = (target: string, code: string) =>
   target.endsWith('.tsx') || /^import (?!type\b)[^;]*? from 'react';/m.test(code) ? "'use client';\n\n" : '';
 
 /** 書き出すファイル。導入先フォルダからの相対パス → 内容。 */

@@ -7,6 +7,7 @@
 | したいこと | 使うもの | 読むもの |
 | --- | --- | --- |
 | UI・アイコン・効果音を連動させて使う | Letforge の CLI | [CLI の説明](../packages/cli/README.md) → [CLI の注意事項と困ったとき](cli.md) |
+| 同じものを npm パッケージとして使う（準備中） | `letforge` パッケージ | [npm パッケージとして使う](package.md) |
 | UI 部品だけを使う | Letforge の CLI、または Trellislet | [Trellislet の使い方](https://github.com/Nagatani/Trellislet/blob/main/docs/usage.md) |
 | アイコン・イラスト・動きだけを使う | Glyphlet | [Glyphlet の使い方](https://github.com/Nagatani/Glyphlet/blob/main/docs/usage.md) |
 | 効果音だけを使う | Plucklet | [Plucklet の使い方](https://github.com/Nagatani/Plucklet/blob/main/docs/usage.md) |

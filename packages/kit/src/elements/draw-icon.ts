@@ -7,3 +7,6 @@ import type { IconStyle } from '../core/presets';
 export function drawIcon(name: string, style: IconStyle & { title?: string | undefined }): string | null {
   return Object.hasOwn(outlineIcons, name) ? renderStyledIcon(name as IconName, style) : null;
 }
+
+/** あとからアイコンが使えるようになったときの知らせを受け取る。この実装では、はじめからすべて使える。 */
+export const watchIcons = (_listener: () => void): (() => void) => () => {};

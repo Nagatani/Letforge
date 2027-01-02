@@ -374,11 +374,11 @@ describe('配布', () => {
 
   it('実行時の依存がない', () => {
     expect(pkg).not.toHaveProperty('dependencies');
-    // plan.ts には、書き出すコードのひな型として glyphlet/react/switchable の import が文字列で入っている
+    // plan.ts と package.ts には、書き出すコードのひな型としての import が、文字列で入っている
     for (const name of readdirSync(join(root, 'src'))) {
       const code = readFileSync(join(root, 'src', name), 'utf8');
       const external = [...code.matchAll(/^import .*from '([^.][^']*)';$/gm)].map((match) => match[1]!);
-      expect(external.filter((specifier) => !/^(node:|glyphlet\/react\/switchable$)/.test(specifier)), name).toEqual([]);
+      expect(external.filter((specifier) => !/^(node:|glyphlet\/react\/switchable$|letforge\/)/.test(specifier)), name).toEqual([]);
     }
   });
 
