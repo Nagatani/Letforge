@@ -2,6 +2,23 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.23.1（2027-01-02）
+
+### 修正
+
+Web Components 版の寸法を、React 版にそろえました。
+
+- `tl-button`（`icon-only`）・`tl-input`・`tl-select`・`tl-segmented-control` に入れたアイコンが、1.15 倍大きかった
+- `tl-menu` のボタンのアイコンと矢印が小さかった
+- `tl-checkbox` のチェックと横線が細かった
+- `tl-clause-list` の見出しの行間が広かった
+- `tl-checkbox`・`tl-switch`・`tl-calendar`・`tl-approval-stamps` を置いた行が、周りの文字の行間の分だけ高くなることがあった
+
+### 確かめること
+
+- Web Components 版では、上の部品の見た目が数 px 変わります。大きさを CSS で調整していた場合は、その調整が要らなくなっていないか確かめてください
+- React 版は、`ClauseList` の見出しの行間を部品が決めるようになりました。`base.css` を読み込んでいる場合、見た目は変わりません
+
 ## 0.23.0（2027-01-02）
 
 ### 追加
