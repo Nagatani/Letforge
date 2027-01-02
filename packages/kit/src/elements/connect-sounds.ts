@@ -97,6 +97,10 @@ export function connectSounds(root: Document | HTMLElement, { emit, play }: Cont
     if (host.localName === 'tl-stepper') emit('tab.change', settingOf(host));
   });
   listen('tl-sort', (_event, host) => emit('sort.change', settingOf(host)));
+  listen('tl-selection', ({ detail: { selected, previous } }, host) => {
+    const count = (keys: unknown[] | 'all') => (keys === 'all' ? Infinity : keys.length);
+    emit(count(selected) > count(previous) ? 'check.on' : 'check.off', settingOf(host));
+  });
   listen('tl-remove', (_event, host) => emit('item.remove', settingOf(host)));
   listen('tl-reject', (_event, host) => emit('toast.danger', settingOf(host)));
   listen('tl-toast', ({ detail }, host) => emit(`toast.${detail.variant as 'neutral'}`, settingOf(host)));

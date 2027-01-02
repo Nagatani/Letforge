@@ -237,15 +237,18 @@ describe('アイコンの連動', () => {
           rows={[{ name: 'b' }, { name: 'a' }]}
           rowKey={(row) => row.name}
           pageSize={1}
+          selection={{ selected: [], onChange: () => {} }}
         />
       </>,
     );
     expect($('[role="status"] svg').getAttribute('stroke-width')).toBe('1.75');
-    expect($('th svg').getAttribute('stroke-width')).toBe('1.75');
+    expect($('th button svg').getAttribute('stroke-width')).toBe('1.75');
     click(byText('th button', '名前'));
     expect(heard()).toEqual(['softTap']);
     click($('[aria-label="次のページ"]'));
     expect(heard()).toEqual(['swipe']);
+    click($('tbody input'));
+    expect(heard()).toEqual(['checkboxOn']);
     click($('[role="status"] [aria-label="閉じる"]'));
     expect(heard()).toEqual(['popupClose']);
   });
