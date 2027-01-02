@@ -54,6 +54,9 @@ try {
         type: 'module',
         exports: LIBRARY_EXPORTS,
         sideEffects: LIBRARY_SIDE_EFFECTS,
+        // エディタが、属性の候補を出すのに使う
+        customElements: './dist/editor/custom-elements.json',
+        'web-types': './dist/editor/web-types.json',
         // CLI や Web Components だけで使う人には、React を求めない
         peerDependencies: { react: '>=19', 'react-dom': '>=19' },
         peerDependenciesMeta: { react: { optional: true }, 'react-dom': { optional: true } },

@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26.0.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.27.0/letforge-0.27.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -30,8 +30,10 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26
 | `letforge remove <部品...>` | 部品を外し、使わなくなったファイルを消す（`--icons` `--animations` `--sound` `--motion` `--inspector` も外せる） |
 | `letforge status` | 導入済みの版と内容、編集したファイルを表示する（`--json`） |
 | `letforge list [components \| icons \| sounds \| animations \| motions \| templates \| rules]` | 一覧を表示する（`--wc` で WC の props・イベント・スロット・CSS 変数、`--json` で JSON） |
+| `letforge show <部品...>` | 部品の props・イベント・見本・使い分けを表示する（`--react` `--wc` `--json`） |
 | `letforge check [パス...]` | 自分の画面が、デザインの規則に沿っているか調べる（`--strict`、`--fix`、`--baseline`、`--format`） |
 | `letforge guide [--write <ファイル>]` | 規則と部品の使い分けを、AI や人に渡す指示書として出力する |
+| `letforge mcp` | AI の道具に、部品の説明と検査を渡す MCP サーバーを動かす（[説明](#ai-に規則を伝える)） |
 | `letforge tokens [--write <フォルダ>]` | 色や寸法を、Figma などで読める JSON にする（[説明](#色や寸法を-json-で書き出す)） |
 | `letforge eject <部品...>` | パッケージの部品を、自分のファイルとして取り出す（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#部品を取り出す)） |
 | `letforge migrate` | コピーで使っているプロジェクトを、パッケージに切り替える（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/package.md#コピーから切り替える)） |
@@ -61,6 +63,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.26.0/letforge-0.26
 | --- | --- |
 | `--dir <フォルダ>` | 書き出し先（既定は `src/letforge`） |
 | `--preset minimal \| soft \| brutal \| formal \| classic \| cyber \| wa \| showa` | 最初のテーマ |
+| `--theme <コード>` | [自分で作ったテーマ](#自分のテーマを作る)を使う。`none` で元のテーマに戻す |
 | `--single-preset` | 指定プリセットの色と形・アイコンセット・効果音テーマだけを含める（テーマ切り替えを使わない固定運用向け） |
 | `--storage-key <名前>` | 選んだテーマを、この名前でブラウザに保存する |
 | `--use-client` | `'use client'` を付ける。Next.js などでは、指定しなくても付く（React のみ） |
@@ -115,6 +118,21 @@ npx https://nagatani.github.io/Letforge/letforge.tgz add --templates list,form
 `load` には、描画のたびに作り直さない関数を渡します（コンポーネントの外に置くか、`useCallback` で包む）。
 
 ひな形は、置いた後は自分のファイルです。部品を足しても書き換えません。同じ名前をもう一度指定したときも、`--force` がなければ残します。
+
+### 自分のテーマを作る
+
+[テーマを作る](https://nagatani.github.io/Letforge/#/theme)の画面で、元のテーマとブランドの色を選ぶと、短いコードができます。角丸・書体・アイコン・効果音も一緒に選べます。
+
+```sh
+letforge init --theme 1.soft.3366cc
+letforge add button --theme 1.soft.3366cc.large.serif.duotone.felt
+```
+
+- 背景と見分けにくい色は、色味を保ったまま、基準に届く一番近い明るさに変わります。明暗と高コントラストの両方で、文字の読みやすさの基準を満たします。
+- React では、`index.ts` にある `themeSettings` を `<LetforgeProvider initial={themeSettings}>` に渡します。アイコンと効果音も、選んだものになります。
+- コードは `letforge.json` に残り、`letforge update` をしても同じテーマになります。`--theme none` で元のテーマに戻ります。
+- テーマを切り替えられるアプリでは、元にしたテーマを選んでいるときだけ効きます。
+- パッケージで使うときは、`letforge tokens --format css --theme <コード> --write src/theme` で `brand.css` を書き出し、Letforge の CSS のあとに読み込みます。
 
 ### 押せる範囲をタッチ向けに広げる
 
@@ -173,6 +191,15 @@ letforge.setPreset('brutal');
 React 版と同じ部品がすべて使えます。一覧や表のデータは、属性に JSON で書くか、プロパティに配列を代入します。
 
 各部品の props・カスタムイベント・スロット・公開 CSS 変数は `letforge list components --wc`（機械可読な一覧は `--json`）で確認できます。
+
+#### エディタの補完と型
+
+`add` は、入れた部品の分の補完データと型を `editor/` に置きます。
+
+- **React 19・Vue・Svelte の型**：`package.json` にあるフレームワークの分だけを置きます。読み込まなくても、`<tl-button variant="huge">` のような誤りが見つかります。React と Svelte では、イベントを `ontl-change={…}` と書きます。
+- **VS Code**：`.vscode/settings.json` に `"html.customData": ["./src/letforge/editor/vscode.json"]` と書くと、HTML で属性と値の候補が出ます。
+- **JetBrains**：`package.json` に `"web-types": "./src/letforge/editor/web-types.json"` と書きます。
+- `custom-elements.json` は、[Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) の形式です。Storybook などの道具に渡せます。
 
 #### TypeScript の型インポートとイベント
 
@@ -342,6 +369,32 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 ```
 
 規則、トークン、導入済みの部品の使い分けを書き込みます。書き換えるのは印で囲んだ範囲だけで、ほかの文章には触れません。部品を足したら、もう一度実行してください。
+
+部品の細かい使い方は、使う部品の分だけを読ませます。
+
+```sh
+letforge show select text-input   # props・イベント・見本・使い分け。--json もある
+```
+
+MCP に対応した道具（Claude Code、Cursor、VS Code など）には、同じ内容と `check` を渡せます。ファイルは変えません。
+
+```json
+{
+  "mcpServers": {
+    "letforge": { "command": "npx", "args": ["-y", "https://nagatani.github.io/Letforge/letforge.tgz", "mcp"] }
+  }
+}
+```
+
+ネットワークだけで読む AI には、[llms.txt](https://nagatani.github.io/Letforge/llms.txt) と、部品ごとの Markdown があります。
+
+どれも同じデータから作るので、内容は一致します。6 部品ほどの画面を 1 つ作るときに読む量は、次のとおりです（文字数）。
+
+| 画面 | 2 つの README | 部品のソース | `show` |
+| --- | --- | --- | --- |
+| 入力フォーム（6 部品） | 30,800 | 18,500 | 7,600 |
+| 検索できる一覧（5 部品） | 30,800 | 28,400 | 8,700 |
+| 設定画面（6 部品） | 30,800 | 24,500 | 7,900 |
 
 ## 覚えておくこと
 

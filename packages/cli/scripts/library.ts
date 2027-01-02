@@ -9,7 +9,8 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { dirname, join, posix } from 'node:path';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import { COMPONENTS, type ComponentName } from '../../kit/src/core/components.ts';
-import { COMPONENT_NAMES, type Format } from '../src/names.ts';
+import { editorFiles, FRAMEWORKS } from '../src/editor.ts';
+import { COMPONENT_NAMES, elementName, type Format } from '../src/names.ts';
 import { plan, type Install, type Sources } from '../src/plan.ts';
 import { readSources } from '../src/registry.ts';
 
@@ -139,7 +140,8 @@ function collectModules(sources: Sources): Map<string, string> {
   const elements = plan(sources, everything('wc'));
   const move = (path: string) => path.replace(/^icons\//, 'svg/');
   for (const [path, code] of elements) {
-    if (path === 'index.ts') continue;
+    // 補完データと型は、buildLibrary がパッケージ用に作る
+    if (path === 'index.ts' || path.startsWith('editor/')) continue;
     const target = move(path);
     add(
       target,
@@ -206,6 +208,9 @@ export const LIBRARY_EXPORTS = {
   './styles.css': style('styles'),
   './tokens.css': style('tokens'),
   './base.css': style('base'),
+  ...Object.fromEntries(FRAMEWORKS.map((name) => [`./types/${name}`, { types: `./dist/editor/${name}.d.ts` }])),
+  './custom-elements.json': './dist/editor/custom-elements.json',
+  './vscode.json': './dist/editor/vscode.json',
   // `letforge eject` で取り出した部品だけが使う。互換性は約束しない
   './internal/*': exported('*'),
   './package.json': './package.json',
@@ -268,6 +273,12 @@ export function buildLibrary(out: string, sources: Sources = readSources()): voi
     if (!name.endsWith('.d.ts')) continue;
     const path = join(out, 'svg', name);
     writeFileSync(path, readFileSync(path, 'utf8').replace(/: "<(?:[^"\\\n]|\\.)*";/g, ': string;'));
+  }
+
+  const elements = [...new Set(COMPONENT_NAMES.map(elementName))].sort().map((name) => `web-components/${name}`);
+  for (const [name, text] of editorFiles(elements, (path) => files.get(`${path}.ts`)!, FRAMEWORKS)) {
+    mkdirSync(join(out, 'editor'), { recursive: true });
+    writeFileSync(join(out, name), name.endsWith('.json') ? text.replaceAll(/("(?:path|module)": "web-components\/[\w-]+)\.ts"/g, '$1.js"') : text.replace(/ from '(\.[^']+)'/g, " from '$1.js'"));
   }
 
   const tokens = files.get('theme/tokens.css')!;

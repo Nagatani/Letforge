@@ -87,6 +87,15 @@ describe('画面', () => {
     expect(command()).toBe('部品・画面のひな形・アイコン・動きのどれかを選んでください');
   });
 
+  it('作ったテーマを、コマンドと URL で同じように再現できる', () => {
+    open('#/theme/1.soft.ff7a00.large.serif.modern.dream');
+    expect(find('.command').textContent).toMatch(/init --theme 1\.soft\.ff7a00\.large\.serif\.modern\.dream$/);
+    expect(document.documentElement.dataset.theme).toBe('soft');
+    expect(find('style').textContent).toContain("[data-theme='soft']");
+    click('button', 'Soft に戻す');
+    expect(find('.command').textContent).toMatch(/init --theme 1\.soft$/);
+  });
+
   it('設定は、入力に誤りがあれば保存しない', () => {
     open('#/settings');
     const input = find('input[type="email"]') as HTMLInputElement;

@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
+import { FRAMEWORKS } from './editor.ts';
+import { decodeBrand } from './brand.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
 import { isRuleId, type RuleId } from '../../trellislet/src/guidelines/rules.ts';
 import { componentName, FORMATS, type Format } from './names.ts';
@@ -112,12 +114,17 @@ export function readProject(cwd: string): Project | null {
     throw broken('JSON の形式が正しくありません');
   }
   if (!isObject(data)) throw broken('オブジェクトではありません');
-  const { dir, format, preset, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, storageKey, useClient, version, files, skipped, check } = data;
+  const { dir, format, preset, theme, components, sound, icons, animations = [], motion, inspector, iconSets, singlePreset, storageKey, useClient, frameworks, version, files, skipped, check } = data;
   if (version !== undefined && !isVersion(version)) throw broken('version が正しくありません');
   if (storageKey !== undefined && !isStorageKey(storageKey)) throw broken('storageKey が正しくありません');
   if (typeof dir !== 'string') throw broken('dir がありません');
   if (!FORMATS.includes(format as Format)) throw broken('format が正しくありません');
   if (!PRESET_NAMES.includes(preset as PresetName)) throw broken('preset が正しくありません');
+  if (theme !== undefined) {
+    const brand = typeof theme === 'string' ? decodeBrand(theme) : '文字で書いてください';
+    if (typeof brand === 'string') throw broken(`theme を読めません。${brand}`);
+    if (brand.base !== preset) throw broken(`theme の元（${brand.base}）と preset（${preset}）が違います`);
+  }
   if (!isObject(components) || Object.keys(components).some((name) => componentName(name) !== name)) {
     throw broken(`components に未知の部品があります${version && isNewer(version) ? `。新しい版（${version}）で作られています。${HOW_TO_RENEW}` : ''}`);
   }
@@ -128,6 +135,7 @@ export function readProject(cwd: string): Project | null {
     dir: checkDir(cwd, dir),
     format: format as Format,
     preset: preset as PresetName,
+    ...(theme !== undefined && { theme: theme as string }),
     components: Object.fromEntries(
       Object.entries(components).map(([name, value]) => [name, { wired: isObject(value) && value.wired === true }]),
     ),
@@ -142,6 +150,7 @@ export function readProject(cwd: string): Project | null {
     singlePreset: singlePreset === true,
     ...(storageKey !== undefined && { storageKey }),
     ...(typeof useClient === 'boolean' && { useClient }),
+    ...(isStrings(frameworks) && { frameworks: FRAMEWORKS.filter((name) => frameworks.includes(name)) }),
     files: isObject(files) ? (files as Record<string, string>) : {},
     ...(isObject(skipped) && {
       skipped: Object.fromEntries(
