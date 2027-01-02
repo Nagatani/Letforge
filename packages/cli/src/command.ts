@@ -1,6 +1,12 @@
 /** コマンドの文字列を組み立てる。ブラウザでも動くように、Node.js の API は使わない。 */
 import type { Format } from './names.ts';
 
+/** いつも最新版を指す URL。書き込んだ指示書や CI の設定が、版を上げても古くならない。 */
+export const LATEST = 'https://nagatani.github.io/Letforge/letforge.tgz';
+
+/** その版の tarball。次の版が出ても消えない。 */
+export const releaseUrl = (version: string): string => `https://github.com/Nagatani/Letforge/releases/download/v${version}/letforge-${version}.tgz`;
+
 export interface AddOptions {
   components: readonly string[];
   format: Format;

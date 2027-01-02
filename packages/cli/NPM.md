@@ -3,7 +3,7 @@
 UI、アイコン、効果音が連動するデザインシステムです。プリセットを 1 つ選ぶと、画面の見た目・アイコンの描き方・操作音がまとめて切り替わります。
 
 ```sh
-npm install letforge
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.22.0/letforge-0.22.0.tgz
 ```
 
 ## React（19 以上）
@@ -46,6 +46,15 @@ startLetforge({ initial: { preset: 'soft' } });
 npx letforge eject card
 ```
 
+## 更新する
+
+npm には公開していないので、`npm update` では新しい版になりません。次のどちらかを使います。
+
+```sh
+npx letforge automate    # 新しい版が出たら PR を作る、GitHub Actions の設定を置く
+npx https://nagatani.github.io/Letforge/letforge.tgz update    # いま手で更新する（このあと npm install）
+```
+
 ## 画面を確かめる
 
 ```sh
@@ -56,7 +65,7 @@ npx letforge add --templates list,form  # 画面のひな形を置く
 
 ## 詳しい説明
 
-- [パッケージの使い方と、更新の約束](https://github.com/Nagatani/Letforge/blob/main/docs/package.md)
+- [パッケージの使い方と、更新の約束](https://github.com/Nagatani/Letforge/blob/main/docs/package.md)・[更新を受け取る](https://github.com/Nagatani/Letforge/blob/main/docs/update.md)
 - [部品を試す](https://nagatani.github.io/Trellislet/)・[アイコンを探す](https://nagatani.github.io/Glyphlet/)・[統合ハブ](https://nagatani.github.io/Letforge/)
 - [変更履歴](https://github.com/Nagatani/Letforge/blob/main/CHANGELOG.md)
 

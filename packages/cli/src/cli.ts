@@ -1,11 +1,14 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog.ts';
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
+import { automation, writeAutomation } from './automate.ts';
+import { changesBetween } from './changes.ts';
 import { checkProject, formatFindings, guideFor, LEVELS, writeGuide, type CheckTarget } from './check.ts';
+import { LATEST, releaseUrl } from './command.ts';
 import { COMPONENT_NAMES, componentName, elementName, FORMATS, pascal, type Format } from './names.ts';
 import {
   brokenIndex,
@@ -19,7 +22,7 @@ import {
   usages,
   usesServerComponents,
 } from './notes.ts';
-import { applyMigration, dependsOnPackage, eject, planMigration, readPackageProject, writeEjected, type PackageProject } from './package.ts';
+import { applyMigration, dependsOnPackage, eject, packageUrl, planMigration, readPackageProject, replacePackageUrl, writeEjected, type PackageProject } from './package.ts';
 import { merge, plan, type AddRequest } from './plan.ts';
 import {
   checkDir,
@@ -46,13 +49,14 @@ const HELP = `letforge — UI・アイコン・効果音が連動するデザイ
   letforge init                    共通のファイル（theme/、テーマの切り替え）を置く
   letforge add <部品...>           部品をコピーする。例: letforge add button modal --with-sound
   letforge update                  導入済みのファイルを、この CLI の版に更新する
+  letforge automate                新しい版が出たら更新の PR を作る、GitHub Actions の設定を置く
   letforge remove <部品...>        部品を外し、使わなくなったファイルを消す
   letforge status                  導入済みの内容と、編集したファイルを表示する
   letforge list [種類]             一覧を表示する。種類: components / icons / sounds / animations / motions / templates / rules
   letforge check [パス...]         自分の画面が、デザインの規則に沿っているか調べる
   letforge guide                   規則と部品の使い分けを、AI や人に渡す指示書として出力する
-  letforge eject <部品...>         npm パッケージの部品を、自分のファイルとして取り出す
-  letforge migrate                 コピーで使っているプロジェクトを、npm パッケージに切り替える
+  letforge eject <部品...>         パッケージの部品を、自分のファイルとして取り出す
+  letforge migrate                 コピーで使っているプロジェクトを、パッケージに切り替える
   letforge --version               CLI の版を表示する
 
 init と add
@@ -81,6 +85,11 @@ add
 
 update（--force、--dry-run、--cwd、--preset、--single-preset、--storage-key、--use-client も使える）
   --force            編集済みのファイルも、すべて上書きする
+  --summary <ファイル>
+                     版が変わったとき、変更点と残したファイルを Markdown で書き出す
+
+automate（--force、--dry-run、--cwd も使える）
+  --force            編集したワークフローを、作り直したもので上書きする
 
 remove（--dry-run、--cwd も使える）
   --icons <名前,...> --animations <名前,...>
@@ -171,7 +180,8 @@ const PACKAGE_UPDATE = 'このプロジェクトは letforge パッケージを�
 
 function requireProject(cwd: string, allowOlder = false): Project {
   if (readPackageProject(cwd)) {
-    throw new UsageError(`${PACKAGE_UPDATE}コピーしたファイルはないので、このコマンドは要りません。\n更新は npm update letforge、いまの版は npm ls letforge で行えます`);
+    const how = packageUrl(cwd) ? `npx ${LATEST} update` : 'npm update letforge';
+    throw new UsageError(`${PACKAGE_UPDATE}コピーしたファイルはないので、このコマンドは要りません。\n更新は ${how}、いまの版は npm ls letforge で行えます`);
   }
   const project = loadProject(cwd, allowOlder);
   if (!project) throw new UsageError(`${CONFIG_FILE} がありません: ${cwd}\n先に letforge init か add を実行してください`);
@@ -376,12 +386,46 @@ function init(args: string[], output: Output): number {
   return result.kept.length > 0 ? 1 : 0;
 }
 
+/** 更新の PR などに貼る説明。 */
+function summarize(from: string | undefined, dir: string, kept: readonly string[]): string {
+  const changes = changesBetween(from, VERSION).map(({ version, text }) => `### ${version}\n\n${text.replace(/^### /gm, '#### ')}\n`);
+  return [
+    `Letforge を ${from ?? '0.18.0 以前'} から ${VERSION} に更新します。\n`,
+    changes.length > 0 && `## 変わったこと\n\n${changes.join('\n')}`,
+    kept.length > 0 &&
+      `## 更新しなかったファイル\n\n自分で編集しているため、前の版のまま残しました。新しい版を取り込むには、\`letforge update --force\` のあとで自分の変更を書き戻します。\n\n${kept.map((name) => `- \`${dir}/${name}\``).join('\n')}\n`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** URL で入れたパッケージの版を、この CLI の版にそろえる。 */
+function updatePackage(cwd: string, { url, version }: NonNullable<ReturnType<typeof packageUrl>>, summary: string | undefined, dryRun: boolean, { log }: Output): number {
+  const next = releaseUrl(VERSION);
+  if (version && isNewer(version)) throw new UsageError(`この CLI は ${VERSION} ですが、package.json は ${version} を指しています。\n${HOW_TO_RENEW}`);
+  if (url === next) {
+    log(`package.json は ${VERSION} を指しています。もっと新しい版にするには、最新の CLI で実行してください:\n\n  npx ${LATEST} update`);
+    return 0;
+  }
+  if (!dryRun) {
+    replacePackageUrl(cwd, url, next);
+    if (summary !== undefined && version !== VERSION) writeFileSync(resolve(summary), summarize(version, DEFAULT_DIR, []));
+  }
+  log(`${version ?? '版の付かない URL'} → ${VERSION}`);
+  log(dryRun ? '--dry-run のため書き込んでいません' : 'package.json を書き換えました。npm install（pnpm などなら、そのインストール）のあと、型検査とビルドを実行してください。');
+  if (!dryRun) guideNote({ log, warn: log }, cwd);
+  return 0;
+}
+
 /** 導入済みのファイルを、この CLI の版にそろえる。 */
 function update(args: string[], output: Output): number {
   const { format: _format, dir: _dir, ...options } = COMMON;
-  const { values, positionals } = parse(args, options);
+  const { values, positionals } = parse(args, { ...options, summary: { type: 'string' } });
   if (positionals.length > 0) throw new UsageError(`update は導入済みのすべてのファイルが対象です。部品は指定できません: ${positionals.join(' ')}`);
-  const before = requireProject(openDirectory(values.cwd), values['allow-older']);
+  const directory = openDirectory(values.cwd);
+  const installed = readPackageProject(directory) && packageUrl(directory);
+  if (installed) return updatePackage(directory, installed, values.summary, values['dry-run'], output);
+  const before = requireProject(directory, values['allow-older']);
   const { cwd, project, presetChanged } = openProject(values);
   const files = plan(readSources(), project);
   const dryRun = values['dry-run'];
@@ -389,6 +433,7 @@ function update(args: string[], output: Output): number {
   output.log(`${before.version ?? '0.18.0 以前'} → ${VERSION}`);
   report(output, cwd, project, result, { dryRun, force: values.force, files });
   singlePresetGuide(output, project, result, presetChanged);
+  if (!dryRun && values.summary !== undefined && before.version !== VERSION) writeFileSync(resolve(values.summary), summarize(before.version, project.dir, result.kept));
   if (!dryRun && result.created.length + result.updated.length > 0) {
     output.log('git diff で変更を確かめ、型検査とビルドを実行してください。');
     guideNote(output, cwd);
@@ -396,6 +441,39 @@ function update(args: string[], output: Output): number {
     if (note) output.log(`\n${note}`);
   }
   return result.kept.length > 0 ? 1 : 0;
+}
+
+/** 更新の PR を作る GitHub Actions の設定を置く。 */
+function automate(args: string[], output: Output): number {
+  const { values, positionals } = parse(args, { force: COMMON.force, 'dry-run': COMMON['dry-run'], cwd: COMMON.cwd });
+  if (positionals.length > 0) throw new UsageError(`automate に指定できるのは --force、--dry-run、--cwd です: ${positionals.join(' ')}`);
+  const cwd = openDirectory(values.cwd);
+  const packaged = readPackageProject(cwd);
+  if (packaged && !packageUrl(cwd)) {
+    throw new UsageError('automate は、コピーか Letforge の URL で入れたプロジェクトのためのコマンドです。npm の版で入れたものは、Dependabot で更新できます');
+  }
+  const plan = automation(cwd, packaged ? null : requireProject(cwd, true));
+  const { path } = plan;
+  if (values['dry-run']) {
+    output.log(`${path}（--dry-run のため書き込んでいません）\n\n${plan.text}`);
+    return 0;
+  }
+  const result = writeAutomation(plan, values.force);
+  if (result === 'kept') {
+    output.warn(`内容が違うため残しました: ${path}（作り直すには --force）`);
+    return 1;
+  }
+  output.log(`${path}：${{ created: '作成しました', updated: '更新しました', same: '変更はありません' }[result]}。週に 1 度、新しい版が出ていれば PR を作ります。`);
+  if (plan.checks.length === 0) output.warn('package.json に typecheck・build・test がないので、更新後の検査は行いません。');
+  output.log(`
+使い始めるには:
+
+  1. GitHub の Settings → Actions → General で「Allow GitHub Actions to create and approve pull requests」にチェックを入れる
+  2. このファイルをコミットし、既定のブランチに入れる
+  3. Actions の「${plan.name}」で「Run workflow」を押し、動くことを確かめる
+
+説明: https://github.com/Nagatani/Letforge/blob/main/docs/update.md`);
+  return 0;
 }
 
 /** 部品などを外し、使わなくなったファイルを消す。 */
@@ -562,7 +640,7 @@ function runEject(args: string[], output: Output): number {
   const cwd = openDirectory(values.cwd);
   const project = readPackageProject(cwd);
   if (!project) {
-    throw new UsageError('eject は、letforge を npm パッケージとして使うプロジェクト（package.json の dependencies にあるもの）のためのコマンドです。\nコピーで使うなら letforge add を実行してください');
+    throw new UsageError('eject は、letforge をパッケージとして使うプロジェクト（package.json の dependencies にあるもの）のためのコマンドです。\nコピーで使うなら letforge add を実行してください');
   }
   if (project.elements) throw new UsageError('eject は React 版だけで使えます。Web Components 版の見た目は、CSS 変数で変えてください（一覧: letforge list components --wc）');
   const sources = readSources();
@@ -592,7 +670,7 @@ function migrate(args: string[], output: Output): number {
     return 0;
   }
   const project = requireProject(cwd);
-  if (!dependsOnPackage(cwd)) throw new UsageError('先に npm install letforge を実行してください');
+  if (!dependsOnPackage(cwd)) throw new UsageError(`先に npm install ${releaseUrl(VERSION)} を実行してください`);
   if (project.version !== VERSION) {
     throw new UsageError(`コピーしたファイルは ${project.version ?? '0.18.0 以前'}、この CLI は ${VERSION} です。\n先に letforge update で版をそろえ、動くことを確かめてください`);
   }
@@ -727,9 +805,6 @@ function list(args: string[], { log }: Output): number {
   return 0;
 }
 
-/** いつも最新版を指す URL。書き込んだ指示書や CI の設定が、版を上げても古くならない。 */
-export const LATEST = 'https://nagatani.github.io/Letforge/letforge.tgz';
-
 function openDirectory(cwd = '.'): string {
   const path = resolve(cwd);
   if (!existsSync(path) || !statSync(path).isDirectory()) throw new UsageError(`フォルダがありません: ${path}`);
@@ -794,7 +869,7 @@ function guide(args: string[], output: Output): number {
 /** CLI の本体。終了コードを返す。 */
 export function run(argv: string[], output: Output): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update, automate, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
   try {
     if (command === '--version' || command === '-v' || command === 'version') {
       output.log(VERSION);
