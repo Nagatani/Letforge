@@ -2,11 +2,24 @@
 
 利用者に影響する変更を、新しい順に載せます。「確かめること」は、更新したときに見た目や動きが変わる点です。
 
+## 0.22.0（2027-01-02）
+
+### 追加
+
+- 過去の版を [GitHub Releases](https://github.com/Nagatani/Letforge/releases) に残す。版の付いた URL が、次の版が出ても使える
+- `letforge automate`：新しい版が出たら、更新して検査し、PR を作る GitHub Actions の設定を置く（[説明](https://github.com/Nagatani/Letforge/blob/main/docs/update.md)）
+- npm に公開していなくても、URL を指定してパッケージとして使えるようにする。`letforge update` が `package.json` の URL を新しくする
+- `letforge update --summary`：変更点と、残したファイルを Markdown で書き出す
+
+### 確かめること
+
+- コピーされるファイルの中身は、0.21.0 と同じです
+
 ## 0.21.0（2027-01-02）
 
 ### 追加
 
-- npm パッケージとして使うための入口（`letforge/react`、`letforge/elements`、`letforge/icons` など）。まだ npm には公開していません（[使い方](https://github.com/Nagatani/Letforge/blob/main/docs/package.md)）
+- npm パッケージとして使うための入口（`letforge/react`、`letforge/elements`、`letforge/icons` など）。npm には公開していません（[使い方](https://github.com/Nagatani/Letforge/blob/main/docs/package.md)）
 - `letforge eject`：パッケージの部品を、自分のファイルとして取り出す
 - `letforge migrate`：コピーで使っているプロジェクトを、コードを書き換えずにパッケージへ切り替える
 

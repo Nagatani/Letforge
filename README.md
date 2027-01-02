@@ -27,12 +27,17 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 
 どのライブラリをどう入れるか迷ったら、[ドキュメント](docs/README.md)から選べます。
 
-> npm パッケージとして `import` する使い方を[準備しています](docs/package.md)（まだ公開していません）。更新が `npm update` で済むようになります。
+入れ方は 2 つあります。
 
-必要な部品だけをコピーします。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
+- **必要な部品だけをコピーする**（下のコマンド）。ファイルを自由に編集できます。
+- **[パッケージとして使う](docs/package.md)**。`npm install` して `import` するだけで、手元にファイルを持ちません。
+
+どちらでも、`letforge automate` を実行しておくと、新しい版が出たときに[更新の PR が自動で届きます](docs/update.md)。
+
+コピーする場合は、次のように実行します。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://nagatani.github.io/Letforge/letforge-0.21.0.tgz add button modal toast --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.22.0/letforge-0.22.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。

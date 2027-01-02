@@ -50,6 +50,19 @@ export function readPackageProject(cwd: string): PackageProject | null {
   };
 }
 
+/** 依存に書いてある、Letforge が配っている tarball の URL。npm の版や、手元のファイルなら `undefined`。 */
+export function packageUrl(cwd: string): { url: string; version: string | undefined } | undefined {
+  const url = (readJson(join(cwd, 'package.json'))?.dependencies as Record<string, unknown> | undefined)?.letforge;
+  const match = typeof url === 'string' && url.match(/^https:\/\/(?:nagatani\.github\.io|github\.com\/Nagatani)\/Letforge\/(?:\S+\/)?letforge(?:-(\d+\.\d+\.\d+))?\.tgz$/);
+  return match ? { url: url as string, version: match[1] } : undefined;
+}
+
+/** package.json の URL だけを置き換える。書式やほかの内容は変えない。 */
+export function replacePackageUrl(cwd: string, from: string, to: string): void {
+  const path = join(cwd, 'package.json');
+  writeFileSync(path, readFileSync(path, 'utf8').replaceAll(JSON.stringify(from), JSON.stringify(to)));
+}
+
 const IMPORT = /(\bfrom\s+|\bimport\s+)(['"])(\.[^'"]+)\2/g;
 
 interface Ejected {

@@ -1,4 +1,4 @@
-import { buildAddCommand } from '@letforge/cli/command';
+import { buildAddCommand, releaseUrl } from '@letforge/cli/command';
 import { Button, Checkbox, Icon, RadioGroup, Switch, Tabs, Tag, TextInput, useSound, useToast } from '@letforge/kit/react';
 import type { SoundId } from '@letforge/kit';
 import { CopyIcon, PlayIcon } from 'glyphlet/react/switchable';
@@ -8,10 +8,9 @@ import { glyph } from '../lib/glyphs';
 
 type Format = Parameters<typeof buildAddCommand>[1]['format'];
 
-const URL_BASE = 'https://nagatani.github.io/Letforge';
 const RUNNERS = [
-  { value: 'npx', label: 'npx', command: `npx ${URL_BASE}/letforge-${version}.tgz` },
-  { value: 'pnpm', label: 'pnpm', command: `pnpm dlx ${URL_BASE}/letforge-${version}.tgz` },
+  { value: 'npx', label: 'npx', command: `npx ${releaseUrl(version)}` },
+  { value: 'pnpm', label: 'pnpm', command: `pnpm dlx ${releaseUrl(version)}` },
   { value: 'local', label: 'このリポジトリ', command: 'pnpm letforge' },
 ];
 

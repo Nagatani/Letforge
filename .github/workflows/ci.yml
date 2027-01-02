@@ -68,10 +68,47 @@ jobs:
           node packages/cli/scripts/pack.ts "$RUNNER_TEMP/npm"
           npm publish "$RUNNER_TEMP/npm/letforge-$version.tgz" --access public
 
-  # すべての検査を通った main だけを GitHub Pages に公開する
-  deploy:
+  # 新しい版を GitHub Releases に残す。公開ページには最新版しか置かないので、版の付いた URL はこちらを使う
+  release:
     if: github.ref == 'refs/heads/main'
     needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          if gh release view "v$version" > /dev/null 2>&1; then echo "$version は公開済みです"; exit 0; fi
+          echo "new=$version" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.new
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # 公開に使う権限があるので、キャッシュは使わない
+      - if: steps.version.outputs.new
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - if: steps.version.outputs.new
+        env:
+          VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          pnpm install --frozen-lockfile
+          node packages/cli/scripts/pack.ts "$RUNNER_TEMP/release"
+          node packages/cli/scripts/release-notes.ts > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" "$RUNNER_TEMP/release/letforge-$VERSION.tgz" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+  # すべての検査を通った main だけを GitHub Pages に公開する。ページには新しい版の URL が載るので、release のあとに行う
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [check, release]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

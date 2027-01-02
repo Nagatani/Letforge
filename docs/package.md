@@ -1,8 +1,12 @@
-# npm パッケージとして使う
+# パッケージとして使う
 
-`letforge` を依存に加えて、`import` して使う方法です。コピーしたファイルを持たないので、更新は `npm update` で済みます。
+`letforge` を依存に加えて、`import` して使う方法です。コピーしたファイルを持たないので、更新は、依存の版を上げるだけで済みます。
 
-> **まだ npm に公開していません。** 公開するまで `npm install letforge` は使えません（同じ名前の別のパッケージが入るおそれがあります）。いま使うなら [CLI でコピー](../packages/cli/README.md)してください。公開後は、コマンド 1 つで切り替えられます。
+```sh
+npm install https://github.com/Nagatani/Letforge/releases/download/v0.22.0/letforge-0.22.0.tgz
+```
+
+> **npm には公開していません。** `npm install letforge` とは書かず、必ず上の URL を指定してください（同じ名前の別のパッケージが入るおそれがあります）。
 
 - [コピーとの違い](#コピーとの違い)
 - [使い始める](#使い始める)
@@ -15,14 +19,14 @@
 
 ## コピーとの違い
 
-| | npm パッケージ | CLI でコピー |
+| | パッケージ | CLI でコピー |
 | --- | --- | --- |
-| 更新 | `npm update`。Dependabot などで自動にできる | `letforge update` を実行する |
+| 更新 | [自動の PR](update.md)、または `letforge update` で URL を新しくする | [自動の PR](update.md)、または `letforge update` を実行する |
 | 手元に置くファイル | なし | 使う部品のファイルと `letforge.json` |
 | 見た目の変更 | props とトークン。中身を変えたい部品だけ取り出す | ファイルを直接編集できる |
 | 部品を足す | 何もしなくても、すべて使える | `letforge add` |
 
-迷ったら npm パッケージをお勧めします。コピーが向いているのは、多くの部品の中身を書き換えるときや、依存を増やせないときです。
+迷ったらパッケージをお勧めします。コピーが向いているのは、多くの部品の中身を書き換えるときや、依存を増やせないときです。
 
 ## 使い始める
 
@@ -119,27 +123,22 @@ npx letforge eject card
 
 ## 更新する
 
+GitHub を使っているなら、[更新の PR を自動で受け取れます](update.md)。手で更新するときは、次を実行します。
+
 ```sh
-npm update letforge
+npx https://nagatani.github.io/Letforge/letforge.tgz update    # package.json の URL を新しくする
+npm install
 ```
 
-Dependabot を使うと、新しい版が出たときに更新の PR が届きます。
-
-```yaml
-# .github/dependabot.yml
-version: 2
-updates:
-  - package-ecosystem: npm
-    directory: /
-    schedule:
-      interval: weekly
-```
+- URL で入れているので、`npm update` と Dependabot では新しくなりません。
+- `npx letforge update` は、入れてある版の CLI が動くので、新しい版にはなりません。上の URL で実行してください。
+- 「この CLI は…」「…を指しています」と出て変わらないときは、[npx が古い版を使っています](cli.md#npx-が古い版を使い続ける)。
 
 変わった点は[変更履歴](../CHANGELOG.md)で確かめられます。
 
 ## 更新の約束
 
-版の番号は [セマンティック バージョニング](https://semver.org/lang/ja/)に従います。
+`1.0.0` を出すまでは、マイナー版（0.**22**.0）でも、古い書き方をなくすことがあります。変更履歴の「確かめること」を見てください。`1.0.0` からは、[セマンティック バージョニング](https://semver.org/lang/ja/)に従います。
 
 | 上がる番号 | 起きること | 利用者がすること |
 | --- | --- | --- |
@@ -158,7 +157,7 @@ updates:
 `letforge add` で入れたプロジェクトは、**自分のコードを書き換えずに**切り替えられます。
 
 1. `letforge update` で最新にし、コミットする。
-2. `npm install letforge` を実行する（`devDependencies` ではなく `dependencies` に入れる）。
+2. [最初に示した URL](#パッケージとして使う) で `npm install` を実行する（`devDependencies` ではなく `dependencies` に入れる）。
 3. 次を実行する。
 
 ```sh

@@ -93,6 +93,14 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 2. `npm run calibrate` で音量を揃え、`npm run audit:audio` で確かめる
 3. 部品の操作で鳴らすなら `packages/kit/src/core/events.ts` の対応表と `components.ts` に加える
 
+## 新しい版を出す
+
+1. `package.json`、`packages/cli/package.json`、`packages/cli/src/version.ts` の版を上げる。文書の URL も合わせる（テストで検査）。
+2. `CHANGELOG.md` に項目を書く。この内容が Releases の説明と、利用者に届く更新の PR に載る。人の名前や Issue の番号（`@` や `#` で始まるもの）は、利用者のリポジトリでリンクになるので書かない（テストで検査）。
+3. `main` にマージすると、CI が検査のあとに [GitHub Releases](https://github.com/Nagatani/Letforge/releases) へ tarball を置き、公開ページを新しくする。同じ版がすでにあれば、Releases は変えない。
+
+**公開した Releases のファイルを、消したり差し替えたりしない。** 利用者のロックファイルがその URL と中身を記録しているので、インストールできなくなる。
+
 ## npm に公開する
 
 公開するのは、ハブと同じ場所に置いている tarball（`node packages/cli/scripts/pack.ts` が作るもの）です。一度公開した版は、原則として取り消せず、同じ番号で出し直すこともできません。先に `tar -tzf <ファイル>` などで中身を確かめてください。
@@ -102,7 +110,7 @@ Trellislet に部品が増えたら、統合側では次を行います。漏れ
 npm のアカウントが必要です。CI からの自動公開は、パッケージがすでにあることを前提とするので、最初だけ手で公開します。
 
 1. 版を `1.0.0` にする。`0.x` のままだと、利用者の `npm update` で次のマイナー版に上がらない。
-2. `docs/package.md`、`docs/README.md`、`README.md`、`CHANGELOG.md` から「まだ公開していません」「準備中」の記述を外し、マージする。
+2. `docs/package.md`、`docs/update.md`、`packages/cli/NPM.md` の「npm には公開していません」と URL での入れ方を、`npm install letforge` に直し、マージする。
 3. `npm login` のあと、CI と同じ中身を作って公開する。
 
    ```sh
