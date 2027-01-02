@@ -60,7 +60,9 @@ describe('update', () => {
     writeFileSync(join(app, 'AGENTS.md'), '<!-- letforge:begin -->\n<!-- letforge:end -->\n');
 
     const first = letforge(app, 'update');
-    expect(first.code).toBe(1);
+    // 編集したファイルがあっても、新しい版で中身が変わっていなければ、することはない
+    expect(first.code).toBe(0);
+    expect(first.output).not.toContain('編集済みのため');
     expect(first.output).toContain(`0.18.0 以前 → ${VERSION}`);
     expect(first.output).toContain('letforge guide --write AGENTS.md');
     expect(read(app, 'components/Card.tsx')).toContain('export function Card');

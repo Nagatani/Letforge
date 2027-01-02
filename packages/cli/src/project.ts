@@ -24,6 +24,13 @@ export interface CheckConfig {
   modes?: Array<'light' | 'dark'>;
 }
 
+export interface Skipped {
+  /** 取り込まなかった内容のハッシュ。同じ内容を何度も知らせないために使う。 */
+  next: string;
+  /** いまのファイルの元になった版。あとから合わせるときに、元の内容を取り出す。 */
+  base?: string;
+}
+
 export interface Project extends Install {
   /** 最後に書き出した CLI の版。0.18.0 までに作った設定にはない。 */
   version?: string;
@@ -31,12 +38,12 @@ export interface Project extends Install {
   dir: string;
   /** 書き出したファイルのハッシュ。利用者が編集したかどうかを見分ける。 */
   files: Record<string, string>;
-  /** 編集済みのため取り込まなかった、新しい内容のハッシュ。同じ内容を何度も知らせないために使う。 */
-  skipped?: Record<string, string>;
+  /** 編集済みのため、新しい内容を取り込まなかったファイル。 */
+  skipped?: Record<string, Skipped>;
   check?: CheckConfig;
 }
 
-const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
+export const hash = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
 export function createProject(dir: string, format: Format, preset: PresetName, singlePreset = false): Project {
   return { version: VERSION, dir, format, preset, components: {}, sound: false, icons: [], animations: [], motion: false, inspector: false, iconSets: false, singlePreset, files: {} };
@@ -125,7 +132,15 @@ export function readProject(cwd: string): Project | null {
     ...(storageKey !== undefined && { storageKey }),
     ...(typeof useClient === 'boolean' && { useClient }),
     files: isObject(files) ? (files as Record<string, string>) : {},
-    ...(isObject(skipped) && { skipped: skipped as Record<string, string> }),
+    ...(isObject(skipped) && {
+      skipped: Object.fromEntries(
+        Object.entries(skipped).flatMap(([name, value]) => {
+          // 0.22.2 は、ハッシュだけを書いていた
+          const { next, base } = isObject(value) ? value : { next: value, base: undefined };
+          return typeof next === 'string' ? [[name, { next, ...(isVersion(base) && { base }) }]] : [];
+        }),
+      ),
+    }),
     ...(check !== undefined && { check: readCheck(check, broken) }),
   };
 }
@@ -137,6 +152,10 @@ export interface Result {
   kept: string[];
   /** `kept` のうち、新しい版で中身が変わっているもの。 */
   behind: string[];
+  /** 利用者の変更を残したまま、新しい版を取り込んだファイル。 */
+  merged: string[];
+  /** `merged` のうち、同じ場所を両方で変えていて、印を付けたもの。 */
+  conflicts: string[];
   /** 前に更新したときから、利用者に届く内容が変わったか。 */
   changed: boolean;
   /** 以前に書き出したが、今の構成では使わないファイル。消さずに知らせる。 */
@@ -184,13 +203,22 @@ export function writeFiles(
   cwd: string,
   project: Project,
   files: ReadonlyMap<string, string>,
-  { force = false, dryRun = false }: { force?: boolean | ((name: string) => boolean); dryRun?: boolean } = {},
+  {
+    force = false,
+    dryRun = false,
+    merge,
+  }: {
+    force?: boolean | ((name: string) => boolean);
+    dryRun?: boolean;
+    /** 編集したファイルに新しい内容を合わせる。合わせられなければ `undefined` を返し、ファイルはそのまま残る。 */
+    merge?: (name: string, mine: string, next: string) => { text: string; conflict: boolean } | undefined;
+  } = {},
 ): Result {
   const forced = typeof force === 'function' ? force : () => force;
   const unused = Object.keys(project.files).filter((name) => !files.has(name) && existsSync(join(cwd, project.dir, name)));
-  const result: Result = { created: [], updated: [], kept: [], behind: [], changed: false, unused };
+  const result: Result = { created: [], updated: [], kept: [], behind: [], merged: [], conflicts: [], changed: false, unused };
   const hashes = { ...project.files };
-  const skipped: Record<string, string> = {};
+  const skipped: Record<string, Skipped> = {};
   for (const [name, code] of files) {
     const path = join(cwd, project.dir, name);
     const current = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
@@ -201,12 +229,23 @@ export function writeFiles(
       continue;
     }
     if (normalized !== undefined && hash(normalized) !== project.files[name] && !forced(name)) {
-      result.kept.push(name);
       const next = hash(code);
+      const merged = next === project.files[name] ? undefined : merge?.(name, normalized, code);
+      if (merged) {
+        result.merged.push(name);
+        if (merged.conflict) result.conflicts.push(name);
+        result.changed = true;
+        hashes[name] = next;
+        if (!dryRun) writeFileSync(path, current!.includes('\r\n') ? merged.text.replaceAll('\n', '\r\n') : merged.text);
+        continue;
+      }
+      result.kept.push(name);
       if (next !== project.files[name]) {
         result.behind.push(name);
-        skipped[name] = next;
-        if (next !== project.skipped?.[name]) result.changed = true;
+        const before = project.skipped?.[name];
+        const base = before ? before.base : project.version;
+        skipped[name] = { next, ...(base && { base }) };
+        if (next !== before?.next) result.changed = true;
       }
       continue;
     }

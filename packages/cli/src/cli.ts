@@ -5,6 +5,7 @@ import { animationCatalog, iconCatalog } from '../../glyphlet/src/assets/catalog
 import { TEMPLATES } from '../../trellislet/src/templates/catalog.ts';
 import type { ComponentName } from '../../kit/src/core/components.ts';
 import { PRESET_NAMES, type PresetName } from '../../kit/src/core/presets.ts';
+import { diffTexts, findBases, mergeTexts, renderRelease, type Render } from './merge.ts';
 import { automation, writeAutomation } from './automate.ts';
 import { changesBetween } from './changes.ts';
 import { checkProject, formatFindings, guideFor, LEVELS, writeGuide, type CheckTarget } from './check.ts';
@@ -30,6 +31,7 @@ import {
   createProject,
   DEFAULT_DIR,
   deleteFiles,
+  hash,
   HOW_TO_RENEW,
   inspectFiles,
   isStorageKey,
@@ -84,7 +86,8 @@ add
   --all              すべての部品をコピーする
 
 update（--force、--dry-run、--cwd、--preset、--single-preset、--storage-key、--use-client も使える）
-  --force            編集済みのファイルも、すべて上書きする
+  --force            編集済みのファイルも、自分の変更を捨てて上書きする
+  --conflict         同じ場所を両方で変えたファイルに、両方の内容を印（<<<<<<<）付きで書き込む
   --summary <ファイル>
                      新しい版でファイルが変わるとき、変更点と残したファイルを Markdown で書き出す
 
@@ -253,16 +256,27 @@ interface ReportOptions {
   force: boolean;
   /** 書き出そうとした内容。 */
   files: ReadonlyMap<string, string>;
+  /** update で見つかった、編集したファイルの元の内容。 */
+  bases?: ReadonlyMap<string, string>;
 }
 
-function report({ log, warn }: Output, cwd: string, project: Project, { created, updated, kept }: Result, { dryRun, force, files }: ReportOptions) {
+function report({ log, warn }: Output, cwd: string, project: Project, { created, updated, kept: allKept, behind, merged, conflicts }: Result, { dryRun, force, files, bases }: ReportOptions) {
+  // update では、新しい版で中身が変わっていないものは、残して当然なので知らせない
+  const kept = bases ? behind : allKept;
   if (dryRun) {
     for (const name of created) log(`  追加 ${project.dir}/${name}`);
     for (const name of updated) log(`  更新 ${project.dir}/${name}`);
   }
   const how = force ? '名指しした部品のものではないため。すべて上書きするには letforge update --force' : '上書きするには --force';
-  for (const name of kept) warn(`編集済みのため残しました: ${project.dir}/${name}（${how}）`);
-  const missing = kept.includes('index.ts') ? brokenIndex(cwd, project, files.get('index.ts')!) : [];
+  for (const name of merged) {
+    if (conflicts.includes(name)) warn(`両方の内容を書き込みました: ${project.dir}/${name}（<<<<<<< から >>>>>>> までを直してください）`);
+    else log(`  自分の変更を残して更新 ${project.dir}/${name}`);
+  }
+  for (const name of kept) {
+    const reason = !bases ? how : bases.has(name) ? '新しい版と同じ場所を変えているため。両方を書き込んで直すには --conflict' : '書き出したときの内容が見つからないため。自分の変更を捨てて上書きするには --force';
+    warn(`編集済みのため残しました: ${project.dir}/${name}（${reason}）`);
+  }
+  const missing = allKept.includes('index.ts') ? brokenIndex(cwd, project, files.get('index.ts')!) : [];
   if (missing.length > 0) {
     warn(`\nindex.ts を編集しているため、次の行が入っていません。${importPath(project)} から読み込めない部品があります:`);
     for (const line of missing) warn(`  ${line}`);
@@ -272,7 +286,7 @@ function report({ log, warn }: Output, cwd: string, project: Project, { created,
     warn(`\n多くのファイルが「編集済み」になっています。Prettier などの整形がかかった可能性があります。`);
     warn(`git diff で自分の変更がないことを確かめ、${project.dir}/ を整形の対象から外してから、letforge update --force を実行してください。\n`);
   }
-  const summary = `追加 ${created.length}、更新 ${updated.length}${kept.length > 0 ? `、維持 ${kept.length}` : ''}`;
+  const summary = `追加 ${created.length}、更新 ${updated.length}${merged.length > 0 ? `、変更を残して更新 ${merged.length}` : ''}${kept.length > 0 ? `、維持 ${kept.length}` : ''}`;
   log(dryRun ? `${summary}（--dry-run のため書き込んでいません）` : `${project.dir} に書き出しました（${summary}）`);
 }
 
@@ -387,13 +401,24 @@ function init(args: string[], output: Output): number {
 }
 
 /** 更新の PR などに貼る説明。 */
-function summarize(from: string | undefined, dir: string, kept: readonly string[]): string {
+function summarize(
+  from: string | undefined,
+  { dir, merged = [], kept = [], diff = () => '' }: { dir: string; merged?: readonly string[]; kept?: readonly string[]; diff?: (name: string) => string },
+): string {
+  const details = kept.map((name) => {
+    const text = diff(name);
+    // PR の本文には長さの上限（65,536 文字）がある
+    return text === '' || text.length > 6000
+      ? `- \`${dir}/${name}\`\n`
+      : `<details><summary><code>${dir}/${name}</code> に入るはずだった変更</summary>\n\n~~~~diff\n${text}\n~~~~\n\n</details>\n`;
+  });
   const changes = changesBetween(from, VERSION).map(({ version, text }) => `### ${version}\n\n${text.replace(/^### /gm, '#### ')}\n`);
   return [
     `Letforge を ${from ?? '0.18.0 以前'} から ${VERSION} に更新します。\n`,
     changes.length > 0 && `## 変わったこと\n\n${changes.join('\n')}`,
+    merged.length > 0 && `## 自分の変更を残して更新したファイル\n\n編集した内容に、新しい版の変更を合わせました。意図どおりか、差分を確かめてください。\n\n${merged.map((name) => `- \`${dir}/${name}\``).join('\n')}\n`,
     kept.length > 0 &&
-      `## 更新しなかったファイル\n\n自分で編集しているため、前の版のまま残しました。新しい版を取り込むには、\`letforge update --force\` のあとで自分の変更を書き戻します。\n\n${kept.map((name) => `- \`${dir}/${name}\``).join('\n')}\n`,
+      `## 更新しなかったファイル\n\n新しい版と同じ場所を編集しているなどの理由で、前の版のまま残しました。取り込むには、マージしたあとで \`letforge update --conflict\` を実行し、印の付いた場所を直します。\n\n${details.slice(0, 8).join('\n')}${kept.slice(8).map((name) => `\n- \`${dir}/${name}\``).join('')}\n`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -409,7 +434,7 @@ function updatePackage(cwd: string, { url, version }: NonNullable<ReturnType<typ
   }
   if (!dryRun) {
     replacePackageUrl(cwd, url, next);
-    if (summary !== undefined && version !== VERSION) writeFileSync(resolve(summary), summarize(version, DEFAULT_DIR, []));
+    if (summary !== undefined && version !== VERSION) writeFileSync(resolve(summary), summarize(version, { dir: DEFAULT_DIR }));
   }
   log(`${version ?? '版の付かない URL'} → ${VERSION}`);
   log(dryRun ? '--dry-run のため書き込んでいません' : 'package.json を書き換えました。npm install（pnpm などなら、そのインストール）のあと、型検査とビルドを実行してください。');
@@ -418,31 +443,46 @@ function updatePackage(cwd: string, { url, version }: NonNullable<ReturnType<typ
 }
 
 /** 導入済みのファイルを、この CLI の版にそろえる。 */
-function update(args: string[], output: Output): number {
+function update(args: string[], output: Output, render: Render): number {
   const { format: _format, dir: _dir, ...options } = COMMON;
-  const { values, positionals } = parse(args, { ...options, summary: { type: 'string' } });
+  const { values, positionals } = parse(args, { ...options, summary: { type: 'string' }, conflict: { type: 'boolean', default: false } });
   if (positionals.length > 0) throw new UsageError(`update は導入済みのすべてのファイルが対象です。部品は指定できません: ${positionals.join(' ')}`);
   const directory = openDirectory(values.cwd);
   const installed = readPackageProject(directory) && packageUrl(directory);
   if (installed) return updatePackage(directory, installed, values.summary, values['dry-run'], output);
   const before = requireProject(directory, values['allow-older']);
   const { cwd, project, presetChanged } = openProject(values);
-  const files = plan(readSources(), project);
+  const sources = readSources();
+  const files = plan(sources, project);
   const dryRun = values['dry-run'];
-  const result = writeFiles(cwd, project, files, { force: values.force, dryRun });
+  const edited = values.force ? [] : inspectFiles(cwd, before).edited.filter((name) => files.has(name) && hash(files.get(name)!) !== before.files[name]);
+  const bases = edited.length > 0 ? findBases(cwd, before, edited, plan(sources, before), render) : new Map<string, string>();
+  const merge = (name: string, mine: string, next: string) => {
+    const base = bases.get(name);
+    const merged = base === undefined ? undefined : mergeTexts(mine, base, next);
+    return merged?.conflict && !values.conflict ? undefined : merged;
+  };
+  const result = writeFiles(cwd, project, files, { force: values.force, dryRun, merge });
   output.log(`${before.version ?? '0.18.0 以前'} → ${VERSION}`);
-  report(output, cwd, project, result, { dryRun, force: values.force, files });
+  report(output, cwd, project, result, { dryRun, force: values.force, files, bases });
   singlePresetGuide(output, project, result, presetChanged);
   if (!dryRun && values.summary !== undefined && before.version !== VERSION && result.changed) {
-    writeFileSync(resolve(values.summary), summarize(before.version, project.dir, result.behind));
+    writeFileSync(resolve(values.summary), 
+      summarize(before.version, {
+        dir: project.dir,
+        merged: result.merged,
+        kept: result.behind,
+        diff: (name) => (bases.has(name) ? diffTexts(bases.get(name)!, files.get(name)!) : ''),
+      }),
+    );
   }
-  if (!dryRun && result.created.length + result.updated.length > 0) {
+  if (!dryRun && result.created.length + result.updated.length + result.merged.length > 0) {
     output.log('git diff で変更を確かめ、型検査とビルドを実行してください。');
     guideNote(output, cwd);
     const note = formatterNote(cwd, project);
     if (note) output.log(`\n${note}`);
   }
-  return result.kept.length > 0 ? 1 : 0;
+  return result.behind.length + result.conflicts.length > 0 ? 1 : 0;
 }
 
 /** 更新の PR を作る GitHub Actions の設定を置く。 */
@@ -870,9 +910,9 @@ function guide(args: string[], output: Output): number {
 }
 
 /** CLI の本体。終了コードを返す。 */
-export function run(argv: string[], output: Output): number {
+export function run(argv: string[], output: Output, render: Render = renderRelease): number {
   const [command, ...args] = argv;
-  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update, automate, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
+  const commands: Record<string, (args: string[], output: Output) => number> = { init, add, update: (rest, out) => update(rest, out, render), automate, remove, status, list, check: runCheck, guide, eject: runEject, migrate };
   try {
     if (command === '--version' || command === '-v' || command === 'version') {
       output.log(VERSION);

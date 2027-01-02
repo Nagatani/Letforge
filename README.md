@@ -37,7 +37,7 @@ UI、アイコン、効果音が連動するデザインシステム環境です
 コピーする場合は、次のように実行します。実行時の依存は増えません（React 版に必要なのは React 19 だけ）。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22.2.tgz add button modal toast --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.23.0/letforge-0.23.0.tgz add button modal toast --with-sound --with-icons
 ```
 
 `--format` で React + CSS Modules、React + `@layer`、Web Components から選べます。どの形式でも、すべての部品が使えます。
@@ -49,7 +49,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22
 npx https://nagatani.github.io/Letforge/letforge.tgz add --templates list,form
 ```
 
-あとから `update` で新しい版にし、`remove` で外せます。編集したファイルは残ります。`status` で、いまの版と編集したファイルを確かめられます。
+あとから `update` で新しい版にし、`remove` で外せます。自分で編集したファイルも、変更を残したまま更新します。`status` で、いまの版と編集したファイルを確かめられます。
 
 画面を作ったあとは、`check` でデザインの規則に沿っているかを確かめられます。`guide` は、同じ規則を AI に渡す指示書にします（[詳しい説明](packages/cli/README.md#デザインの規則を確かめる)）。
 

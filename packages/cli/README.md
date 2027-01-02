@@ -6,7 +6,7 @@ UI（Trellislet）、アイコン（Glyphlet）、効果音（Plucklet）を、�
 Node.js 22 以上で動きます。
 
 ```sh
-npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22.2.tgz add button modal --with-sound --with-icons
+npx https://github.com/Nagatani/Letforge/releases/download/v0.23.0/letforge-0.23.0.tgz add button modal --with-sound --with-icons
 ```
 
 コマンドは [コマンドビルダー](https://nagatani.github.io/Letforge/#/builder) でも組み立てられます。
@@ -15,7 +15,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22
 > **使う前に [注意事項と困ったとき](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md) を読んでください。** 特に次の 4 つは、気づきにくいところです。
 >
 > - `package.json` のあるフォルダで実行します。
-> - コピーしたファイルは、Prettier などの整形の対象から外します。整形すると「編集済み」になり、更新されません。
+> - コピーしたファイルは、Prettier などの整形の対象から外します。整形すると「編集済み」になり、更新できなくなります。
 > - `--with-sound` と `--with-icons` は、同じコマンドに書いた部品にだけ付きます（React 版）。
 > - npx は、一度取得した `letforge.tgz` を使い続けます。版の付いた URL を使うか、`letforge --version` で確かめてください。
 
@@ -64,6 +64,7 @@ npx https://github.com/Nagatani/Letforge/releases/download/v0.22.2/letforge-0.22
 | `--storage-key <名前>` | 選んだテーマを、この名前でブラウザに保存する |
 | `--use-client` | `'use client'` を付ける。Next.js などでは、指定しなくても付く（React のみ） |
 | `--force` | 編集済みのファイルも上書きする。`add` では、そのコマンドに書いたものだけ |
+| `--conflict` | `update` だけ。同じ場所を自分と新しい版の両方で変えたファイルに、両方の内容を印付きで書き込む |
 | `--summary <ファイル>` | `update` だけ。新しい版でファイルが変わるとき、変更点と残したファイルを Markdown で書き出す |
 | `--allow-older` | 新しい版で作られたプロジェクトでも、止まらずに書き戻す |
 | `--dry-run` | 書き込まずに、対象のファイルを表示する |
@@ -281,7 +282,7 @@ letforge guide --write AGENTS.md   # Claude Code なら CLAUDE.md
 ## 覚えておくこと
 
 - 導入した内容は `letforge.json` に記録されます。コミットしてください。
-- **編集したファイルは上書きされません。** あとから部品を足しても残ります。取り込み直すときは、`letforge add button --force` のように部品を名指しします。すべてなら `letforge update --force` です。
+- **編集したファイルは上書きされません。** あとから部品を足しても残り、`letforge update` は[変更を残したまま新しくします](https://github.com/Nagatani/Letforge/blob/main/docs/cli.md#編集したファイルは変更を残して更新する)。自分の変更を捨てて取り込み直すときは、`letforge add button --force` のように部品を名指しします。すべてなら `letforge update --force` です。
 - 1 つのプロジェクトで形式は混ぜられません。
 - `--with-sound` は、テーマ間で音量を揃えた効果音エンジンを丸ごとコピーします（86 音 × 10 テーマ）。
 - テーマを 1 つに固定して使う場合は `--single-preset` を付けると、不要なアイコンセットと効果音テーマ、`tokens.css` のほかのテーマの色と形を除外できます（`tokens.css` は約 36 kB から約 13 kB になります）。例として `wc` + `--with-sound` + `--with-icons` + `--preset soft`（7 部品）の Vite minify 出力では、約 216 kB（gzip 約 60 kB）から約 90 kB（gzip 約 26 kB）まで小さくなります。
